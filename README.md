@@ -1,2 +1,9 @@
 # DevDesk
-An interactive 3D developer portfolio built around an IoT workbench, where jumper wires, electronic components, and dynamic OLED displays reveal my skills, projects, experience, and engineering journey.
+
+Keerthivasan R’s interactive 3D electronics portfolio. Power on the board and connect a coloured jumper to explore projects, skills and experience on the OLED.
+
+Scroll to tour the workbench. Press **H** for controls or **R** to reset.
+
+## Run locally
+
+With Node.js 24 installed, run `npm ci` followed by `npm run dev`.

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>DevDesk · Keerthivasan R</title>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #cbd7d8;
+        color: #def;
+        font: 16px monospace;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+        width: 100vw;
+        height: 100dvh;
+        outline: none;
+      }
+      output {
+        pointer-events: none;
+        position: fixed;
+        transform: translate(-50%, -100%);
+        padding: 8px 12px;
+        background: #132426eb;
+        color: #effff8;
+        border-radius: 6px;
+        text-align: center;
+        max-width: 75vw;
+        font-size: 14px;
+      }
+      dialog {
+        background: #102329;
+        color: #e6fcff;
+        border: 1px solid #799;
+        width: min(84vw, 520px);
+        border-radius: 10px;
+        padding: 20px;
+      }
+      dialog::backdrop {
+        background: #10232988;
+      }
+      button,
+      a {
+        font: inherit;
+        background: #244047;
+        color: #a9efde;
+        padding: 10px;
+        border: 0;
+        border-radius: 5px;
+        margin: 4px;
+        display: inline-block;
+        cursor: pointer;
+      }
+      pre {
+        white-space: pre-wrap;
+        line-height: 1.6;
+      }
+      h2 {
+        font-size: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      id="scene"
+      tabindex="0"
+      aria-label="DevDesk. Scroll for tour. P power. 1 to 8 channels. Arrow keys change pages. H for accessible controls. Escape overview."
+    ></canvas>
+    <output id="hint" hidden></output>
+    <dialog id="reader">
+      <button id="close">Back to desk</button><button id="power">Power</button
+      ><button id="reset">Reset</button>
+      <h2 id="title"></h2>
+      <pre id="body"></pre>
+      <div id="choices"></div>
+      <button id="prev">Previous</button><button id="next">Next</button>
+      <div id="links"></div>
+    </dialog>
+    <script type="module" src="./circuit.js"></script>
+  </body>
+</html>

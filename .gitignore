@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.blend1
+test-results/
+
+.env-local/
+.env
+.env.*
+AGENTS.md
+REVIEW.md
+/docs/
