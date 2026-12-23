@@ -105,3 +105,24 @@ test("late unplug cannot evade a trip when frame callbacks pause", () => {
   p.remove(3, 4051);
   assert.equal(p.tripped, true);
 });
+test("all eight simultaneous channels retain their insertion order across power cycles", () => {
+  const p = new Panel();
+  for (let i = 7; i >= 0; i--) p.plug(i, 2 * i + 1, 0);
+  p.toggle(10);
+  p.toggle(20);
+  p.toggle(30);
+  assert.deepEqual(p.channels, [7, 6, 5, 4, 3, 2, 1, 0]);
+  assert.equal(p.fault, "");
+});
+test("shipping model has a valid binary glTF header and declared length", () => {
+  const b = readFileSync("public/mq3.glb");
+  assert.equal(b.toString("ascii", 0, 4), "glTF");
+  assert.equal(b.readUInt32LE(4), 2);
+  assert.equal(b.readUInt32LE(8), b.length);
+});
+test("no inline script execution or outbound connections in app policy", () => {
+  const html = readFileSync("index.html", "utf8");
+  assert.match(html, /script-src 'self';/);
+  assert.match(html, /connect-src 'self';/);
+  assert.match(html, /object-src 'none';/);
+});
