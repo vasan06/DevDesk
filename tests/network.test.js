@@ -98,3 +98,10 @@ test("no microphone or camera capture, public dataset excludes phone/email", () 
   assert.doesNotMatch(readFileSync("sound.js", "utf8"), /getUserMedia/);
   assert.doesNotMatch(JSON.stringify(categories), /@|\d{10}/);
 });
+test("late unplug cannot evade a trip when frame callbacks pause", () => {
+  const p = new Panel();
+  p.toggle(0);
+  p.plug(3, 16, 50);
+  p.remove(3, 4051);
+  assert.equal(p.tripped, true);
+});

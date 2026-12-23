@@ -26,6 +26,7 @@ export class Panel {
     }
   }
   plug(id, port, now) {
+    this.update(now);
     if (
       !Number.isInteger(id) ||
       id < 0 ||
@@ -43,10 +44,12 @@ export class Panel {
     return true;
   }
   remove(id, now) {
+    this.update(now);
     this.plugs.delete(id);
     this.update(now);
   }
   toggle(now) {
+    this.update(now);
     if (!this.tripped) this.power = !this.power;
     this.update(now);
   }

@@ -1159,6 +1159,10 @@ function toggle(id) {
 }
 function reset() {
   panel.reset();
+  sample = 160;
+  dial.rotation.y = 0.8;
+  burst = -1;
+  bootUntil = typedAt = transferAt = 0;
   sensor = "";
   active = -1;
   page = 0;
@@ -1428,6 +1432,10 @@ function visit(i) {
   follow = 0;
   cam.select(i);
   if (i === 1) hint("Tap the rocker switch · P");
+  if (i === 8 && sensor) {
+    sensor = "";
+    sync();
+  }
   if (i === 8) hint("Drag a lead to either matching port");
   if (i === 9) hint("Tap display for links · CH switches channels");
   if (i >= 5 && i <= 7 && panel.power) {
@@ -1456,8 +1464,10 @@ function activate(h) {
       $("reader").showModal();
       break;
     case "screen":
-      if (cam.index !== 9) visit(9);
-      else {
+      if (cam.index !== 9) {
+        typedAt = 0;
+        visit(9);
+      } else {
         typedAt = 0;
         sync();
         $("reader").showModal();
