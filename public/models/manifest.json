@@ -1,0 +1,56 @@
+{
+  "foundation": "foundation-1",
+  "models": {
+    "arduino_uno_hd.glb": {
+      "source": "User-supplied GLB; optimized working copy",
+      "bytes": 1077432
+    },
+    "breadboard.glb": {
+      "source": "User-supplied GLB; optimized working copy",
+      "bytes": 825536
+    },
+    "buzzer_module_hd.glb": {
+      "source": "User-supplied GLB; optimized working copy",
+      "bytes": 600168
+    },
+    "flame_sensor_hd.glb": {
+      "source": "User-supplied GLB; optimized working copy",
+      "bytes": 443172
+    },
+    "fuse_hd.glb": {
+      "source": "User-supplied GLB; optimized working copy",
+      "bytes": 62348
+    },
+    "hc_sr04_hd.glb": {
+      "source": "User-supplied GLB; optimized working copy",
+      "bytes": 481544
+    },
+    "led_5mm_hd.glb": {
+      "source": "User-supplied GLB; optimized working copy",
+      "bytes": 47420
+    },
+    "power_supply_hd.glb": {
+      "source": "User-supplied GLB; optimized working copy",
+      "bytes": 479480
+    },
+    "resistor_hd.glb": {
+      "source": "User-supplied GLB; optimized working copy",
+      "bytes": 46268
+    },
+    "smoke-sensor.glb": {
+      "source": "Earlier project MQ-3 visual; smoke-sensor stand-in",
+      "bytes": 168576
+    },
+    "sound_sensor_hd.glb": {
+      "source": "User-supplied GLB; optimized working copy",
+      "bytes": 439360
+    }
+  },
+  "adaptations": {
+    "oled": "Procedural exposed PCB, glass display and integrated Next key",
+    "rgb": "Supplied LED lens with four replacement lead visuals",
+    "toggle": "Previously accepted procedural toggle",
+    "knob": "Procedural rotary input control"
+  },
+  "scope": "Visual interaction model; the overload sequence is a stylized game effect, not an electrical safety simulation."
+}
