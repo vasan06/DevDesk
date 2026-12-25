@@ -11,7 +11,8 @@
     "standalone": "node scripts/package-preview.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:review": "node tests/review.mjs",
-    "predev": "node scripts/embed-assets.mjs"
+    "predev": "node scripts/embed-assets.mjs",
+    "test:package": "npm run standalone && node tests/package.mjs"
   },
   "dependencies": {
     "three": "0.172.0"
