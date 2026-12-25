@@ -111,6 +111,17 @@ export const categories = [
     color: "#ed8243",
     pages: [
       {
+        heading: "DAYLOOP",
+        sub: "PERSONAL PRODUCTIVITY WORKSPACE",
+        lines: [
+          "Tasks, habits and streak tracking",
+          "Finance and savings ledgers",
+          "Responsive personal workspace",
+          "Built around everyday workflows.",
+        ],
+        link: "https://github.com/vasan06/Dayloop",
+      },
+      {
         heading: "MODELORA",
         sub: "INTERACTIVE ML STUDIO",
         lines: [

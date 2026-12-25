@@ -1,11 +1,13 @@
 node_modules/
 dist/
-*.blend1
-test-results/
-
+src/asset-map.js
+captures/
 .env-local/
 .env
 .env.*
 AGENTS.md
 REVIEW.md
 /docs/
+DevDesk_Circuit_World.html
+test-results/
+*.blend1
