@@ -6,21 +6,33 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/*.test.js",
+    "test": "node --test tests/*.test.js && npm run typecheck && npm run test:layout",
     "prebuild": "node scripts/embed-assets.mjs",
     "standalone": "node scripts/package-preview.mjs",
     "test:browser": "node tests/browser.mjs",
     "test:review": "node tests/review.mjs",
     "predev": "node scripts/embed-assets.mjs",
-    "test:package": "npm run standalone && node tests/package.mjs"
+    "test:package": "npm run standalone && node tests/package.mjs",
+    "test:studio": "node tests/studio.mjs",
+    "test:layout": "vitest run tests/layout.spec.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "three": "0.172.0"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "0.172.0",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@sparticuz/chromium": "158.0.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.172.0",
     "playwright": "1.60.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
     "vite": "8.4.5",
-    "@sparticuz/chromium": "158.0.1"
+    "vitest": "^5.1.2"
   },
   "version": "0.1.0"
 }
