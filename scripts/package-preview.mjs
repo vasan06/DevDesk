@@ -8,12 +8,17 @@ const js = fs.readFileSync(
     "utf8",
   ),
   css = fs.readFileSync(path.join("dist", cssPath.replace(/^\//, "")), "utf8");
+let embedded = js;
+for(const filename of fs.readdirSync('public/models').filter(f=>f.endsWith('.glb'))){
+ const binary=fs.readFileSync('public/models/'+filename).toString('base64')
+ embedded=embedded.replaceAll('./models/'+filename,'data:model/gltf-binary;base64,'+binary)
+}
 const output = html
   .replace(
     /<script type="module"[^>]*><\/script>/,
     () =>
       '<script type="module">' +
-      js.replaceAll("</script", "<\\/script") +
+      embedded.replaceAll("</script", "<\\/script") +
       "</script>",
   )
   .replace(/<link rel="stylesheet"[^>]*>/, () => "<style>" + css + "</style>");
