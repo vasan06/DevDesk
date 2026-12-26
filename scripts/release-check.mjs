@@ -30,7 +30,7 @@ if(host){
   assert.match(read('_headers'),/X-Frame-Options: DENY/i)
   for(const name of fs.readdirSync('dist',{recursive:true})){
     assert.doesNotMatch(name,/(^|[\\/])(\.env(\.|$)|\.dev\.vars|functions[\\/]|.*\.pem$)/i)
-    if(/\.(js|html)$/.test(name))assert.doesNotMatch(read(name),/GITHUB_CLIENT_SECRET|DEV_DESK_TOKEN/)
+    if(/\.(js|html)$/.test(name))assert.doesNotMatch(read(name),/ADMIN_PASSWORD|DEV_DESK_TOKEN/)
   }
   console.log('Deployment routes, headers, layout and server file exclusions passed')
 }
