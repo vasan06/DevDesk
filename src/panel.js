@@ -4,8 +4,8 @@ import {categories} from "./data.js";
 import ascii from "./portrait.txt?raw";
 
 // Rasterise the complete 300-column original once, keeping the glyphs at full resolution.
-function portrait(){
- const rows=ascii.trimEnd().split(/\r?\n/), c=document.createElement('canvas');
+function portrait(source=ascii){
+ const rows=source.trimEnd().split(/\r?\n/), c=document.createElement('canvas');
  c.width=1800;c.height=12*rows.length;
  const g=c.getContext('2d');g.font='10px monospace';
  const shades=['#010810','#021018','#053a40','#0a6767','#14a385','#48dcac','#68ffbf','#8effc8','#88ffce','#c3ffd9'];
@@ -16,7 +16,7 @@ function portrait(){
  return c;
 }
 
-export function panel(scene){
+export function panel(scene,portraitSource){
  const root=new T.Group();root.position.set(12,2.69,4);root.rotation.x=-1;scene.add(root);
  const pcb=mat(0x053950,.43), frame=mat(0x19242e,.36,.65), ports={};
  box(root,14,8.65,.19,pcb,0,0,-.18,.09);
@@ -59,7 +59,7 @@ export function panel(scene){
  }
  const prev=button(2.95,'PREV',0x21cbe6),next=button(5.68,'NEXT',0xffac16);
  g.imageSmoothingQuality='high';
- const photo=portrait(),mint='#44ffc3',blue='#47dafa',gold='#ffbd4e',white='#e7fff6',red='#ff5343', tau=Math.PI*2;
+ const photo=portrait(portraitSource),mint='#44ffc3',blue='#47dafa',gold='#ffbd4e',white='#e7fff6',red='#ff5343', tau=Math.PI*2;
  const text=(s,x,y,size,color=white,max=W-x-38)=>{
    g.fillStyle=color;g.font='bold '+size+'px monospace';g.fillText(s,x,y,max)
  };
@@ -99,27 +99,58 @@ export function panel(scene){
    text('SIMULATED RETURN',778,720,32,'#9dc3d2');
  }
  let key='',start=0,last=-10;
- function update(t,mode=-1,page=0,alert=''){
+ function audioTrace(mic){
+   const wave=mic?.sample?.();
+   for(let i=0;i<=16;i++)stroke(48+i*84,121,48+i*84,421,'#10383f');
+   for(let i=0;i<=6;i++)stroke(48,121+i*50,1392,121+i*50,'#16454b');
+   g.beginPath();g.strokeStyle=mint;g.lineWidth=4;
+   if(wave)for(let i=0;i<wave.length;i++){
+     const y=271-146*Math.tanh(wave[i]*5);
+     g.lineTo(48+1344*i/(wave.length-1),y);
+   }
+   g.stroke();
+   text(mic?.message||'Microphone off',48,496,41,gold);
+   const lines=[];
+   for(const word of (mic?.transcript||'').split(/\s+/)){
+     if(!lines.length||lines.at(-1).length+word.length>=42)lines.push(word);
+     else lines[lines.length-1]+=' '+word;
+   }
+   lines.slice(-3).forEach((line,i)=>text(line,48,571+69*i,52,white));
+ }
+ function rain(t){
+   g.save();g.beginPath();g.rect(24,104,651,615);g.clip();
+   for(let i=0;i<29;i++){
+     const top=(t*(73+17*(i%5))+i*233)%904;
+     for(let j=0;j<8;j++){
+       g.globalAlpha=(1-j/8)*.42;
+       text(((i*3+j*7+Math.floor(t*3))%16).toString(16).toUpperCase(),34+22*i,104+top-j*21,18,j?'#22ff86':'#ccffce');
+     }
+   }
+   g.restore();
+ }
+ function update(t,mode=-1,page=0,alert='',mic){
    const id=[mode,page,alert].join('/');
    if(key!==id){key=id;start=t;last=-10}
    const elapsed=t-start,cat=categories[mode];
-   if(t-last<(cat&&elapsed>1.4&&!alert? .36:.06))return;
+   if(t-last<(cat&&mode!==0&&elapsed>1.4&&!alert? .36:.06))return;
    last=t;
    status.set(.75+.2*Math.sin(t*5),alert?0xff3312:0x19ff91);
    g.fillStyle='#020e18';g.fillRect(0,0,W,H);
    g.fillStyle=alert?'#65180f':'#053139';g.fillRect(0,0,W,78);
-   text(alert?'!  FAULT':cat?'0x0'+mode+'   /   '+cat.label.toUpperCase():'SONAR   /   01',42,55,43,mint);
-   text(alert?'ALARM':cat?(page+1)+' / '+cat.pages.length:'LIVE',1208,55,41,gold);
+   text(alert?'!  FAULT':cat?'0x0'+mode+'   /   '+cat.label.toUpperCase():mode===-2?'AUDIO   /   INPUT':'SONAR   /   01',42,55,43,mint);
+   text(alert?'ALARM':cat?(page+1)+' / '+cat.pages.length:mode===-2&&!mic?.active?'OFF':'LIVE',1208,55,41,gold);
    if(alert){
      for(let i=-3;i<25;i++)stroke(i*80,120,i*80+40,163,gold,22);
      text('SYSTEM ALERT',57,335,86,red);text(String(alert),55,498,113,white);
      stroke(60,625,1380,625,red,16);
-   }else if(!cat)sonar(t);
+   }else if(mode===-2)audioTrace(mic);
+   else if(!cat)sonar(t);
    else{
      const p=cat.pages[page]||cat.pages[0],x=mode===0?719:57;
      if(mode===0){
        const h=Math.min(1,elapsed*1.2+.02);
        g.drawImage(photo,0,0,photo.width,h*photo.height,24,104,651,615*h);
+       if(h===1)rain(t);
        if(h<1)stroke(24,104+615*h,675,104+615*h,mint,5);
      }
      text(p.heading,x,209,mode===0?77:81,white);
