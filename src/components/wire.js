@@ -1,19 +1,22 @@
 import * as THREE from 'three';
 import { add, box, cyl, mat, M, label } from './kit.js';
 const N = 28, SIDES = 8, R = .042;
+const cos=Array.from({length:SIDES},(_,i)=>Math.cos(i/SIDES*Math.PI*2));
+const sin=Array.from({length:SIDES},(_,i)=>Math.sin(i/SIDES*Math.PI*2));
 const v = new THREE.Vector3(), t = new THREE.Vector3(), n = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 export class Wire {
   constructor(scene, key, color, name, anchor, rest, length) {
     Object.assign(this, { key, name, anchor: anchor.clone(), length, seg: length / (N - 1), terminal: null, held: false, calm: 0 });
+    this.constraints=[[1,this.seg,1],[2,this.seg*1.99,.3],[5,this.seg*4.9,.06]];
     this.end = rest.clone();
     this.p = Array.from({ length: N }, (_, i) => anchor.clone().lerp(rest, i / (N - 1)).setY(.8 + Math.sin(i / (N - 1) * Math.PI) * 1.5));
     this.q = this.p.map(x => x.clone());
     const insul = mat(color, .34); this.insulation=insul;
     this.geo = new THREE.BufferGeometry();
-    this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * SIDES * 3), 3));
-    this.geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * SIDES * 3), 3));
+    this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * SIDES * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * SIDES * 3), 3).setUsage(THREE.DynamicDrawUsage));
     const idx = []; for (let i = 0; i < N - 1; i++) for (let j = 0; j < SIDES; j++) { const a = i * SIDES + j, c = i * SIDES + (j + 1) % SIDES; idx.push(a, c, a + SIDES, c, c + SIDES, a + SIDES); }
-    this.geo.setIndex(idx); add(scene, this.geo, insul).frustumCulled = false;
+    this.geo.setIndex(idx); add(scene, this.geo, insul);
     const connector = () => { const g = new THREE.Group(); box(g, .22, .65, .22, M.black, 0, .48, 0, .03); box(g, .1, .1, .24, insul, 0, .7, 0, .01); box(g, .065, .34, .065, M.silver, 0, 0, 0, .01); scene.add(g); return g; };
     this.plug = connector(); this.tail = connector(); this.plug.scale.setScalar(.6); this.tail.scale.setScalar(.6); this.tail.position.copy(anchor);
     this.hit = add(this.plug, new THREE.SphereGeometry(.55), new THREE.MeshBasicMaterial({ visible: false }), 0, .5, 0); this.hit.userData.wire = this; this.hit.castShadow = false;
@@ -26,7 +29,7 @@ export class Wire {
     for (let k = 0; k < 9; k++) {
       P[0].copy(this.anchor).y += .48; P[1].copy(P[0]).y += this.seg * .9;
       P[N - 1].copy(tip).y += .48; P[N - 2].copy(P[N - 1]).y += this.seg * .9;
-      for (const [gap, rest, stiff] of [[1, this.seg, 1], [2, this.seg * 1.99, .3], [5, this.seg * 4.9, .06]])
+      for (const [gap, rest, stiff] of this.constraints)
         for (let i = 0; i + gap < N; i++) {
           v.subVectors(P[i + gap], P[i]); const d = v.length() || 1e-6; v.multiplyScalar((d - rest) / d * .5 * stiff);
           P[i].add(v); P[i + gap].sub(v);
@@ -48,12 +51,13 @@ export class Wire {
       t.subVectors(this.p[Math.min(i + 1, N - 1)], this.p[Math.max(i - 1, 0)]).normalize();
       n.crossVectors(t, up); if (n.lengthSq() < 1e-4) n.set(1, 0, 0); n.normalize(); b.crossVectors(t, n);
       for (let j = 0; j < SIDES; j++) {
-        const a = j / SIDES * Math.PI * 2; v.copy(n).multiplyScalar(Math.cos(a)).addScaledVector(b, Math.sin(a));
+        v.copy(n).multiplyScalar(cos[j]).addScaledVector(b, sin[j]);
         nor[o] = v.x; nor[o + 1] = v.y; nor[o + 2] = v.z;
         pos[o++] = this.p[i].x + v.x * R; pos[o++] = this.p[i].y + v.y * R; pos[o++] = this.p[i].z + v.z * R;
       }
     }
     this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true;
-    // Dynamic geometry is not frustum culled. Avoid rebuilding bounds every frame.
+    // Refresh bounds only when the wire moves, allowing off-camera wires to be culled.
+    this.geo.computeBoundingSphere();
   }
 }

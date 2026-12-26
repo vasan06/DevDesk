@@ -60,7 +60,7 @@ export function panel(scene,portraitSource){
  }
  const prev=button(2.95,'PREV',0x21cbe6),next=button(5.68,'NEXT',0xffac16);
  g.imageSmoothingQuality='high';
- const photo=portrait(portraitSource),mint='#44ffc3',blue='#47dafa',gold='#ffbd4e',white='#e7fff6',red='#ff5343', tau=Math.PI*2;
+ let photo,mint='#44ffc3',blue='#47dafa',gold='#ffbd4e',white='#e7fff6',red='#ff5343', tau=Math.PI*2;
  const text=(s,x,y,size,color=white,max=W-x-38)=>{
    g.fillStyle=color;g.font='bold '+size+'px monospace';g.fillText(s,x,y,max)
  };
@@ -153,6 +153,7 @@ export function panel(scene,portraitSource){
    else{
      const p=cat.pages[page]||cat.pages[0],x=mode===0?719:57;
      if(mode===0){
+       photo??=portrait(portraitSource);
        const h=Math.min(1,elapsed*1.2+.02);
        g.drawImage(photo,0,0,photo.width,h*photo.height,24,104,651,615*h);
        if(h===1)rain(t);

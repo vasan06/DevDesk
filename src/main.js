@@ -1,3 +1,4 @@
+import {speckle} from './engine/grain.js'
 import {searchPages} from './reader-search.js'
 import {flightFrame} from './engine/flight.js'
 import {finishBoard} from './engine/finishes.js'
@@ -61,7 +62,7 @@ const stops=[
 const tourArticle=document.querySelector('article')
 function setup(){
  renderer=createRenderer(canvas)
- scene.background=new T.Color(0x071115);scene.environment=new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.08).texture;scene.environmentIntensity=.58
+ scene.background=new T.Color(0x071115);const room=new RoomEnvironment(),generator=new T.PMREMGenerator(renderer);scene.environment=generator.fromScene(room,.08).texture;room.dispose();generator.dispose();scene.environmentIntensity=.58
  scene.add(new T.HemisphereLight(0xe9faff,0x588386,1.02))
  const sun=new T.DirectionalLight(0xffefd3,2.05);sun.position.set(-22,38,11);sun.castShadow=true;sun.shadow.mapSize.set(ULTRA.shadows,ULTRA.shadows);Object.assign(sun.shadow.camera,{left:-33,right:33,top:29,bottom:-29,near:1,far:95});sun.shadow.normalBias=.026;scene.add(sun)
  const rim=new T.DirectionalLight(0x7dcfff,1.13);rim.position.set(13,8,-20);scene.add(rim)
@@ -69,7 +70,7 @@ function setup(){
  controls.addEventListener('start',()=>{if(lab)flight=null})
  const tex=canvasTex(3456,2176,(g,w,h)=>{
  g.fillStyle='#005842';g.fillRect(0,0,w,h)
- for(let i=0;i<340000;i++){g.fillStyle=i%2?'#efffff12':'#00171833';g.fillRect(Math.random()*w,Math.random()*h,2,2)}
+ const grain=g.getImageData(0,0,w,h);speckle(grain.data,w,h);g.putImageData(grain,0,0)
  for(let axis=0;axis<2;axis++){
  g.save();if(axis){g.translate(w,0);g.rotate(Math.PI/2)}
  const W=axis?h:w,H=axis?w:h
@@ -426,7 +427,7 @@ function render(){
  annotate(lab||flight?0:index,t,camera,m[stops[index][0]]?.center,reduced)
  markerMat.opacity=.84+.16*Math.sin(t*7)
  display.screen.visible=power
- display.update(t,mic?.active||mic?.pending?-2:active,page,alarm!==null&&t-alarm>=2.4?'FLAME DETECTED':'',mic)
+ if(power)display.update(t,mic?.active||mic?.pending?-2:active,page,alarm!==null&&t-alarm>=2.4?'FLAME DETECTED':'',mic)
  m.toggle.lever.rotation.z=T.MathUtils.damp(m.toggle.lever.rotation.z,power?-.42:.42,17,dt)
  indicator.mesh.visible=active>=0&&power&&alarm===null;indicator.set(indicator.mesh.visible?2:0,active>=0?categories[active].color:0)
  renderer.render(scene,camera);requestAnimationFrame(render)
