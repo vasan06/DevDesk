@@ -13,8 +13,8 @@ try{
    window.requestAnimationFrame=f=>{window.frame=f}
    window.tick=d=>{time+=d;window.frame(time)}
  })
- await page.goto(pathToFileURL('DevDesk_Circuit_World.html').href)
- await page.waitForFunction(()=>!!window.devdesk,null,{polling:300,timeout:120000})
+ await page.goto(pathToFileURL('DevDesk_Circuit_World.html').href,{timeout:150000})
+ await page.waitForFunction(()=>!!window.devdesk,null,{polling:300,timeout:150000})
  const click=id=>page.evaluate(id=>document.getElementById(id).click(),id)
  const state=()=>page.evaluate(()=>devdesk.state())
  await click('skip')

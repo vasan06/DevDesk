@@ -1,0 +1,39 @@
+body.editing{background:#071617;--rail:354px}
+.editing :is(header,#tour,#lab){display:none!important}
+.editing canvas{position:fixed;left:0;top:62px;width:calc(100vw - var(--rail));height:calc(100dvh - 62px)}
+#studio{font:14px Arial;color:#edf6ee;--line:#2a403e;--acid:#ccff56}
+#studio button,#studio a{padding:10px 13px;border-radius:8px;border:1px solid var(--line);background:#172b2a;color:#ecf7ee;font-size:13px;text-decoration:none}
+#studio button:hover,#studio button:focus-visible,#studio button[aria-pressed=true]{background:#26453d;color:var(--acid)}
+#studio .primary,#studio .gate a:first-of-type{background:var(--acid);color:#15231b}
+#studio button:disabled{cursor:default;opacity:.42}
+.gate{position:fixed;inset:0;z-index:25;display:grid;place-items:center;background:radial-gradient(ellipse at 20% 70%,#0a453a,#031312);padding:6vw}
+.gate a{display:inline-block;margin:28px 10px 0 0}
+.studioBar,.inspector{background:#091918;position:fixed;z-index:6}
+.studioBar,.row,.tabs{display:flex;gap:8px;align-items:center}
+.studioBar{top:0;left:0;right:0;height:62px;padding:10px 18px;border-bottom:1px solid var(--line)}
+.studioBar span{margin-left:auto;color:#abc1b9;font-size:12px}
+.studioBar strong{font-size:21px;letter-spacing:-.7px}
+.studioBar em{color:var(--acid);font-style:normal;font-weight:400}
+.inspector{top:62px;right:0;bottom:0;width:var(--rail);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.tabs,.fields,.note{padding:16px}
+.tabs{border-bottom:1px solid var(--line)}
+.tabs button,.row label{flex:1;min-width:0}
+.fields{flex:1;overflow:auto;scrollbar-color:#41625b #0a1a1a;display:flex;flex-direction:column;gap:13px}
+.fields>*{flex-shrink:0}
+.fields h2{margin:0;font-size:26px;letter-spacing:-.6px}
+.fields>label,.row label{display:grid;gap:6px;color:#baccc7;font-size:12px}
+.fields :is(select,input,textarea){box-sizing:border-box;width:100%;min-width:0;font:14px Arial;background:#0d2421;color:white;border:1px solid #39524e;border-radius:7px;padding:11px;outline-color:var(--acid)}
+.fields p,.note{font:13px/1.5 Arial;color:#abc3bc}
+.fields hr{border:0;border-top:1px solid var(--line);width:100%}
+.note{border-top:1px solid var(--line);color:var(--acid)}
+#studio .returnStudio{position:fixed;top:80px;left:12px;z-index:9;background:#10231a;color:var(--acid)}
+@media(max-width:790px){
+.editing canvas{width:100vw;height:44dvh;top:54px}
+.inspector{width:100vw;top:calc(54px + 44dvh)}
+.studioBar{padding:6px;gap:4px;height:54px}
+.studioBar strong{font-size:16px;margin-right:auto}
+.studioBar span,.studioBar em{display:none}
+#studio .studioBar button{padding:9px}
+.tabs,.note{padding:7px 12px}
+.fields{padding:13px}
+}

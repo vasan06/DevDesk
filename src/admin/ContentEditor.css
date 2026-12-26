@@ -1,0 +1,133 @@
+.ce-root {
+  color: #faf8ea;
+  color-scheme: dark;
+  min-width: 0;
+  font:
+    13px/1.45 system-ui,
+    sans-serif;
+  padding: 4px 0 16px;
+}
+.ce-root * {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.ce-root fieldset,
+.ce-fields,
+.ce-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.ce-root label,
+.ce-divider b {
+  display: grid;
+  gap: 5px;
+  font:
+    600 10px/1.5 ui-monospace,
+    monospace;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #abc3be;
+}
+.ce-root :is(input, select, textarea, button) {
+  position: static;
+  box-sizing: border-box;
+  min-height: 36px;
+  margin: 0;
+  font:
+    500 13px/1.5 system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  color: #fcfaee;
+  border: 1px solid #345157;
+  border-radius: 7px;
+  padding: 7px 9px;
+  background: #091f23;
+  width: 100%;
+  text-transform: none;
+}
+.ce-root input[type="color"] {
+  padding: 3px;
+  cursor: pointer;
+}
+.ce-root textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+.ce-root button {
+  cursor: pointer;
+  background: #17353a;
+  white-space: nowrap;
+  width: auto;
+  min-width: 34px;
+  font-weight: 600;
+  flex: none;
+}
+.ce-root button:hover:enabled {
+  color: #ccff56;
+  border-color: #ccff56;
+  background: #1c3939;
+}
+.ce-root :focus-visible {
+  outline: 2px solid #ccff56;
+  outline-offset: 1px;
+}
+.ce-root .ce-primary {
+  background: #ccff56;
+  color: #0c2324;
+}
+.ce-root button:disabled {
+  cursor: default;
+  opacity: 0.38;
+}
+.ce-row,
+.ce-divider {
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+}
+.ce-row label,
+.ce-row span {
+  flex: 1;
+}
+.ce-channel {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 47px;
+  align-items: start;
+}
+.ce-divider {
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #304b4f;
+  margin-top: 3px;
+  padding-top: 13px;
+}
+.ce-divider b {
+  color: #ccff56;
+  font-size: 11px;
+}
+.ce-root small {
+  color: #afc5c1;
+  text-transform: none;
+  font: 12px/1.4 system-ui;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.ce-link {
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #304b4f;
+}
+.ce-root .ce-error,
+.ce-root .ce-danger {
+  color: #ffb199;
+}
+.ce-root [aria-invalid="true"] {
+  border-color: #ffb199;
+}
+.ce-root [hidden] {
+  display: none;
+}

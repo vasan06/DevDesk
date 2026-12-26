@@ -1,15 +1,30 @@
-# DevDesk · Foundation 2
+# DevDesk · Build 2
 
-Keerthivasan R’s interactive electronics portfolio. Scroll or swipe through the bench, then open the lab. Pick a coloured lead and tap a matching socket, or use Pins and drag the loose end. Select Portfolio for the readable version and project links.
+A Three.js electronics workbench for Keerthivasan R’s portfolio. The visitor tour, interactive lab and owner studio share the same models and pin layout. Power, pulses, measurements and overload effects are visual simulations. The gas module uses MQ-3 geometry. A real microphone can supply the waveform. Speech captions require separate consent and browser support.
 
-The USB supply, readings, signal paths and overload are visual simulations. Overload includes flashing light and a synthesised blast. Reset rebuilds the circuit. The supplied MQ-3 geometry represents a gas sensor.
+## Run and verify
 
-## Run
+Use Node 24, run `npm ci`, then `npm run dev`. Production uses `npm run build` and the `dist` directory. Keep the repository root as the working directory so Pages can find the functions directory. The web build loads separate GLB assets. Ultra rendering uses native device pixel ratio, antialiasing, environment lighting and a 4096 shadow map. Low-power devices may run slowly.
 
-Use Node 24 and npm ci, then npm run dev. Run npm run build and npm run standalone to create DevDesk_Circuit_World.html. The standalone export includes the models and requires WebGL 2.
+Run `npm test`, `npm run build`, `npm run test:package`, `npm run test:browser`, `npm run test:review` and `npm run test:studio`. Browser checks use Chromium and controlled frames. API tests mock GitHub and session storage. Test OAuth separately after configuration.
 
-## Verify
+## Build a layout
 
-Run npm test, npm run build, npm run test:package, npm run test:browser and npm run test:review in order. The browser test uses Chromium and a controlled clock for deterministic interaction checks. The clock does not measure frame rate.
+Visit /admin and sign in with the repository owner's GitHub account. Select or drag modules on the mat. The physical core stays anchored. Five sensor types can be repositioned and rotated, with room for up to three additional modules. Select a free Arduino signal pin and a portfolio channel for each module. Jumper geometry follows the pins. Additional ultrasonic modules share a simulated trigger.
+
+Use Content to edit eight channels, reorder pages, replace the ASCII portrait and attach PNG, JPEG, WebP or PDF files. Use public portfolio material only. Uploads are limited to 3 MiB per file and 6 MiB per draft, with up to ten new files. Drafts are stored in IndexedDB on the current browser. Unsaved drafts do not sync across devices. Clear site storage on shared computers when finished.
+
+Preview loads the draft into the visitor experience. Publish creates a branch and a pull request for review. Merging to main triggers a deployment when Pages is connected. The public workbench loads public/workbench.json. Visitor actions stay in memory. Reset restores the public layout.
+
+## Cloudflare Pages
+
+1. Connect vasan06/DevDesk to Pages, production branch main, build command `npm run build`, output directory `dist`, Node version 24. Choose a production HTTPS origin.
+2. Create a GitHub OAuth app with that homepage and the callback URL `https://YOUR-HOST/api/callback`. Use a separate fine-grained GitHub token limited to this repository, with read/write access to contents and pull requests. Keep branch protection on main.
+3. Bind a KV namespace as DEV_DESK_SESSIONS. Set SITE_ORIGIN to the exact production origin without a trailing slash and GITHUB_CLIENT_ID to the OAuth client ID. Set GITHUB_CLIENT_SECRET and DEV_DESK_TOKEN as encrypted production secrets. Keep these out of client code, Git, logs and preview deployments.
+4. Redeploy. Verify signed-out denial, owner login, preview, PR creation and logout. The API rejects missing configuration and other origins. Sign in again if the one-hour session expires.
+
+## Offline review
+
+Run `npm run standalone` after building. Open DevDesk_Circuit_World.html and append #studio to its local file URL for the editor. The offline version uses the bundled baseline and can save drafts locally. It has no publishing credentials. Use the hosted editor to open a PR.
 
 Three.js licensing is in licenses/three-MIT.txt.
