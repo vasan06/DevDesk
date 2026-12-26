@@ -1,4 +1,4 @@
-# DevDesk · Build 4
+# DevDesk · Build 5
 
 ## Surface finishes
 
@@ -36,3 +36,4 @@ Preview loads the draft into the visitor experience. Publish creates a branch an
 Run `npm run standalone` after building. Open DevDesk_Circuit_World.html and append #studio to its local file URL for the editor. The offline version uses the bundled baseline and can save drafts locally. It has no publishing credentials. Use the hosted editor to open a PR.
 
 Three.js licensing is in licenses/three-MIT.txt.
+Use Home and End to jump to the first and last tour stops. The camera eases into each stop and respects reduced motion.
