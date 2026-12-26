@@ -17,7 +17,21 @@ const project = () => ({
   files: [],
 });
 function setup(t) {
-  const store = new Map([["session:" + sid, "vasan06"]]);
+  const store = new Map([
+    [
+      "session:" +
+        createHash("sha256")
+          .update(
+            JSON.stringify([
+              sid,
+              ["owner", "owner@test.example"],
+              "unit-test-only",
+            ]),
+          )
+          .digest("hex"),
+      "active",
+    ],
+  ]);
   const env = {
     SITE_ORIGIN: origin,
     DEV_DESK_SESSIONS: {
@@ -25,8 +39,9 @@ function setup(t) {
       put: (k, v) => store.set(k, v),
       delete: (k) => store.delete(k),
     },
-    GITHUB_CLIENT_ID: "id",
-    GITHUB_CLIENT_SECRET: "secret",
+    ADMIN_USERNAME: "owner",
+    ADMIN_EMAIL: "owner@test.example",
+    ADMIN_PASSWORD: "unit-test-only",
     DEV_DESK_TOKEN: "server-only",
   };
   const calls = [];
@@ -35,9 +50,6 @@ function setup(t) {
     calls.push({ path, body: opts.body && JSON.parse(opts.body) });
     return Response.json(
       {
-        "/login/oauth/access_token": { access_token: "private" },
-        "/user": { login: "vasan06", id: 10 },
-        "": { owner: { id: 10 } },
         "/commits/main": { sha, commit: { tree: { sha: "base" } } },
         "/pulls": { html_url: "https://github.com/vasan06/DevDesk/pull/12" },
       }[path] ?? { sha: "next" },
@@ -58,32 +70,49 @@ function setup(t) {
   }
   return { api, calls, env };
 }
-test("OAuth state and PKCE, no token in browser, logout invalidates session", async (t) => {
-  const { api, calls } = setup(t);
-  const r = await api("login"),
-    url = new URL(r.headers.get("location")),
-    cookie = r.headers.get("set-cookie").split(";")[0];
-  assert.ok(url.searchParams.get("code_challenge"));
-  assert.match(r.headers.get("set-cookie"), /Secure; HttpOnly; SameSite=Lax/);
+test("Password sign-in accepts both aliases and logout invalidates the cookie", async (t) => {
+  const { api, env, calls } = setup(t);
+  delete env.DEV_DESK_TOKEN;
+  assert.equal((await api("login")).headers.get("location"), origin + "/admin");
+  for (const identifier of ["Owner", "OWNER@test.example"]) {
+    const r = await api(
+      "login",
+      { identifier, password: env.ADMIN_PASSWORD },
+      { cookie: "" },
+    );
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("set-cookie"), /Secure; HttpOnly; SameSite=Lax/);
+    const h = { cookie: r.headers.get("set-cookie").split(";")[0] };
+    assert.deepEqual(await (await api("session", null, h)).json(), {
+      owner: true,
+      sha: "",
+      canPublish: false,
+    });
+    assert.equal((await api("publish", project(), h)).status, 503);
+    assert.equal((await api("logout", {}, h)).status, 200);
+    assert.equal((await api("publish", project(), h)).status, 403);
+  }
+  assert.equal(calls.length, 0);
+});
+test("deny cross-site login, bad passwords and repeated attempts", async (t) => {
+  const { api, env } = setup(t);
+  const body = { identifier: "owner", password: "incorrect" };
   assert.equal(
-    (await api("callback?code=x&state=bad", null, { cookie })).status,
+    (await api("login", body, { origin: "https://other.example" })).status,
     403,
   );
-  assert.equal(calls.length, 0);
-  const response = await api(
-    "callback?code=x&state=" + url.searchParams.get("state"),
-    null,
-    { cookie },
+  assert.equal(
+    (
+      await api("login", {
+        identifier: "visitor",
+        password: env.ADMIN_PASSWORD,
+      })
+    ).status,
+    401,
   );
-  assert.equal(response.headers.get("location"), origin + "/admin");
-  const header = { cookie: response.headers.getSetCookie()[0].split(";")[0] };
-  assert.doesNotMatch(header.cookie, /private|server-only/);
-  assert.deepEqual(await (await api("session", null, header)).json(), {
-    owner: true,
-    sha,
-  });
-  assert.equal((await api("logout", {}, header)).status, 200);
-  assert.equal((await api("publish", project(), header)).status, 403);
+  for (let i = 0; i < 4; i++)
+    assert.equal((await api("login", body)).status, 401);
+  assert.equal((await api("login", body)).status, 429);
 });
 test("Reject cross-site, unauthenticated and stale publishes before mutation", async (t) => {
   const { api, calls } = setup(t);

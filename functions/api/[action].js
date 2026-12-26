@@ -1,8 +1,11 @@
-import {canPlace,availableSignals,defaultLayout} from '../../shared/placement.js'
+import {
+  canPlace,
+  availableSignals,
+  defaultLayout,
+} from "../../shared/placement.js";
 const repo = "/repos/vasan06/DevDesk",
   gh = "https://api.github.com";
-const stateCookie = "__Host-dd-oauth",
-  sessionCookie = "__Host-dd-session";
+const sessionCookie = "__Host-dd-session";
 const encoder = new TextEncoder();
 const random = () =>
   crypto.randomUUID().replaceAll("-", "") +
@@ -23,11 +26,6 @@ const cookie = (key, value, ttl) =>
   value +
   "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=" +
   ttl;
-const redirect = (location, ...cookies) => {
-  const out = new Headers({ ...headers, location });
-  for (const c of cookies) out.append("Set-Cookie", c);
-  return new Response(null, { status: 303, headers: out });
-};
 class Failure extends Error {
   constructor(status, msg) {
     super(msg);
@@ -143,10 +141,25 @@ function validate(doc) {
       "Invalid component mapping",
     );
   }
-  check(doc.layout.length<=8 && defaultLayout().every(core=>doc.layout.some(item=>item.id===core.id&&item.kind===core.kind)),'Required modules missing')
-  for(const item of doc.layout){
-   check((item.id===item.kind||item.id.startsWith(item.kind+'-'))&&canPlace(doc.layout,item.id),'Module has no clearance')
-   check(availableSignals(doc.layout,item.id).includes(item.signal),'Signal is reserved or already in use')
+  check(
+    doc.layout.length <= 8 &&
+      defaultLayout().every((core) =>
+        doc.layout.some(
+          (item) => item.id === core.id && item.kind === core.kind,
+        ),
+      ),
+    "Required modules missing",
+  );
+  for (const item of doc.layout) {
+    check(
+      (item.id === item.kind || item.id.startsWith(item.kind + "-")) &&
+        canPlace(doc.layout, item.id),
+      "Module has no clearance",
+    );
+    check(
+      availableSignals(doc.layout, item.id).includes(item.signal),
+      "Signal is reserved or already in use",
+    );
   }
   return used;
 }
@@ -281,20 +294,41 @@ export async function onRequest({ request: req, env }) {
     const u = new URL(req.url),
       route = req.method + " " + u.pathname;
     const kv = env.DEV_DESK_SESSIONS;
+    const local = typeof env.verifyLocal === "function";
+    const aliases = [env.ADMIN_USERNAME, env.ADMIN_EMAIL]
+      .map((v) => v?.trim().toLowerCase())
+      .filter(Boolean);
     check(
-      env.SITE_ORIGIN &&
-        kv &&
-        env.GITHUB_CLIENT_ID &&
-        env.GITHUB_CLIENT_SECRET &&
-        env.DEV_DESK_TOKEN,
-      "Admin is not configured",
-      503,
-    );
-    check(
-      u.protocol === "https:" && u.origin === env.SITE_ORIGIN,
+      u.origin === env.SITE_ORIGIN && (local || u.protocol === "https:"),
       "Unknown origin",
       403,
     );
+    if (route === "GET /api/login")
+      return Response.redirect(u.origin + "/admin", 303);
+    check(
+      kv && aliases.length && (local || env.ADMIN_PASSWORD?.length >= 12),
+      "Admin setup required",
+      503,
+    );
+    const name = local ? "dd-local" : sessionCookie;
+    const sessionHeader = (value, ttl) =>
+      local
+        ? name +
+          "=" +
+          value +
+          "; Path=/api; HttpOnly; SameSite=Strict; Max-Age=" +
+          ttl
+        : cookie(name, value, ttl);
+    const canPublish = !!env.DEV_DESK_TOKEN;
+    const sessionKey = async (sid) => {
+      const revision = local ? env.localVersion : env.ADMIN_PASSWORD;
+      return (
+        "session:" +
+        hex(
+          await hash(encoder.encode(JSON.stringify([sid, aliases, revision]))),
+        )
+      );
+    };
     if (req.method === "POST")
       check(req.headers.get("origin") === u.origin, "Invalid origin", 403);
     const get = (k) =>
@@ -302,85 +336,69 @@ export async function onRequest({ request: req, env }) {
         .split(/;\s*/)
         .find((c) => c.startsWith(k + "="))
         ?.slice(k.length + 1) || "";
-    const client_id = env.GITHUB_CLIENT_ID,
-      redirect_uri = u.origin + "/api/callback";
     const git = (path, body) =>
       call(gh + repo + path, env.DEV_DESK_TOKEN, body);
-    if (route === "GET /api/login") {
-      const state = random(),
-        verifier = random();
-      const code_challenge = btoa(
-        String.fromCharCode(...(await hash(encoder.encode(verifier)))),
-      )
-        .replaceAll("+", "-")
-        .replaceAll("/", "_")
-        .replace(/=+$/, "");
-      const query = new URLSearchParams({
-        client_id,
-        redirect_uri,
-        state,
-        code_challenge,
-        code_challenge_method: "S256",
-        scope: "read:user",
-      });
-      return redirect(
-        "https://github.com/login/oauth/authorize?" + query,
-        cookie(stateCookie, state + "." + verifier, 600),
-      );
-    }
-    if (route === "GET /api/callback") {
-      const [state, code_verifier] = get(stateCookie).split("."),
-        code = u.searchParams.get("code");
+    if (route === "POST /api/login") {
       check(
-        code && state && code_verifier && state === u.searchParams.get("state"),
-        "Sign-in expired. Try again.",
-        403,
+        req.headers.get("content-type")?.split(";")[0] === "application/json",
+        "JSON required",
+        415,
       );
-      const grant = await call(
-        "https://github.com/login/oauth/access_token",
-        null,
-        {
-          client_id,
-          client_secret: env.GITHUB_CLIENT_SECRET,
-          code,
-          redirect_uri,
-          code_verifier,
-        },
-      );
-      check(grant.access_token, "GitHub sign-in failed", 403);
-      const user = await call(gh + "/user", grant.access_token);
-      check(
-        user.login?.toLowerCase() === "vasan06" &&
-          user.id &&
-          user.id === (await git("")).owner.id,
-        "Owner only",
-        403,
-      );
+      const key =
+        "attempts:" +
+        (local ? "dev" : req.headers.get("cf-connecting-ip") || "unknown");
+      const count = Number((await kv.get(key)) || 0);
+      check(count < 5, "Too many attempts. Try again in five minutes.", 429);
+      const raw = await req.text();
+      check(raw.length <= 4096, "Request too large", 413);
+      let input;
+      try {
+        input = JSON.parse(raw);
+      } catch {
+        return json({ error: "Invalid request" }, 400);
+      }
+      const user =
+        typeof input?.identifier === "string"
+          ? input.identifier.trim().toLowerCase()
+          : "";
+      const password =
+        typeof input?.password === "string" ? input.password : "";
+      const valid = local
+        ? await env.verifyLocal(password)
+        : await verifySecret(env.ADMIN_PASSWORD, password);
+      if (!valid || !aliases.includes(user)) {
+        await kv.put(key, String(count + 1), { expirationTtl: 300 });
+        return json({ error: "Incorrect username, email or password." }, 401);
+      }
+      await kv.delete(key);
       const sid = random();
-      await kv.put("session:" + sid, "vasan06", { expirationTtl: 3600 });
-      return redirect(
-        u.origin + "/admin",
-        cookie(sessionCookie, sid, 3600),
-        cookie(stateCookie, "", 0),
-      );
+      await kv.put(await sessionKey(sid), "active", { expirationTtl: 3600 });
+      const response = json({ owner: true });
+      response.headers.set("set-cookie", sessionHeader(sid, 3600));
+      return response;
     }
-    const sid = get(sessionCookie);
+    const sid = get(name);
     const owner =
       /^[a-f0-9]{64}$/.test(sid) &&
-      (await kv.get("session:" + sid)) === "vasan06";
-    if (route === "GET /api/session")
-      return json({
-        owner,
-        sha: owner ? (await git("/commits/main")).sha : "",
-      });
+      (await kv.get(await sessionKey(sid))) === "active";
+    if (route === "GET /api/session") {
+      if (!owner) return json({ owner: false, sha: "" });
+      let sha = "";
+      if (canPublish)
+        try {
+          sha = (await git("/commits/main")).sha;
+        } catch {}
+      return json({ owner: true, sha: sha || "", canPublish: !!sha });
+    }
     if (route === "POST /api/logout") {
-      if (owner) await kv.delete("session:" + sid);
+      if (owner) await kv.delete(await sessionKey(sid));
       const response = json({ owner: false });
-      response.headers.append("set-cookie", cookie(sessionCookie, "", 0));
+      response.headers.append("set-cookie", sessionHeader("", 0));
       return response;
     }
     if (route === "POST /api/publish") {
       check(owner, "Sign in as owner", 403);
+      check(canPublish, "Publishing is not configured", 503);
       return await publish(req, git);
     }
     return json({ error: "Unknown endpoint" }, 404);
@@ -389,4 +407,18 @@ export async function onRequest({ request: req, env }) {
       ? json({ error: e.message }, e.status)
       : json({ error: "Server request failed" }, 502);
   }
+}
+
+async function verifySecret(expected, supplied) {
+  const key = await crypto.subtle.generateKey(
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"],
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    encoder.encode(expected),
+  );
+  return crypto.subtle.verify("HMAC", key, signature, encoder.encode(supplied));
 }
