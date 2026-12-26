@@ -1,975 +1,276 @@
-import * as T from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { setup, loadHardware, line, V } from "./world.js";
-import { box, cyl, mat, M, label, add, canvasTex } from "./components/kit.js";
-import { Wire } from "./components/wire.js";
-import { Director } from "./director.js";
-import { OLED } from "./oled.js";
-import { FaultMachine } from "./machine.js";
-import { Effects } from "./audio.js";
-import { categories } from "./data.js";
-import contacts from "./contact-map.json";
-const $ = (id) => document.getElementById(id);
-categories[1].pages[0].lines = categories[1].pages[0].lines.filter(
-  (x) => !x.startsWith("CGPA:"),
-);
-const oled = new OLED(categories),
-  machine = new FaultMachine(),
-  audio = new Effects(),
-  reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let renderer,
-  scene,
-  camera,
-  controls,
-  director,
-  hw,
-  wire,
-  holes = [],
-  outputs = [],
-  pads = [],
-  markers = [],
-  proxies = [],
-  ready = false,
-  power = false,
-  selected = 0,
-  page = 0,
-  input = 38,
-  signalStarted = 0,
-  signalReady = false,
-  drag = false,
-  down = null,
-  pointerMode = null,
-  last = performance.now(),
-  lastScreen = 0,
-  lastSound = 0,
-  lastWarning = -1,
-  lastPress = 0,
-  restoring = false,
-  explosionRecords = [],
-  clockOverride = null;
-const occupied = new Map(),
-  touches = new Set(),
-  faultOrigin = V(-3, 1, 0),
-  pathPoints = [],
-  pulse = [],
-  sensorWaves = [],
-  failures = [];
-const now = () => clockOverride ?? performance.now();
-function reader() {
-  const node = $("reader-content");
-  node.replaceChildren();
-  const h = document.createElement("h1");
-  h.textContent = "Keerthivasan R";
-  node.append(h);
-  for (const cat of categories) {
-    const title = document.createElement("h2");
-    title.textContent = cat.label;
-    node.append(title);
-    for (const p of cat.pages) {
-      const s = document.createElement("section"),
-        sub = document.createElement("h3"),
-        a = document.createElement("h2");
-      sub.textContent = p.sub;
-      a.textContent = p.heading;
-      s.append(sub, a);
-      for (const t of p.lines) {
-        const para = document.createElement("p");
-        para.textContent = t;
-        s.append(para);
-      }
-      for (const [text, url] of [
-        ...(p.links || []),
-        ...(p.link ? [["Open project", p.link]] : []),
-      ]) {
-        const link = document.createElement("a");
-        link.textContent = text;
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        s.append(link);
-      }
-      node.append(s);
-    }
-  }
-  const help = document.createElement("p");
-  help.textContent =
-    "Keys: P power · 1–8 section · Enter next · O wide view · H readable portfolio · M sound. On touch, hold the OLED to read all content.";
-  node.append(help);
-  $("reader").showModal();
+import {batch,readout,bench} from './detail.js';let annotate;
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {hardware,V} from './hardware.js';import {Wire} from './components/wire.js';import {box,cyl,mat,M,label,add} from './components/kit.js';import {categories} from './data.js';import contacts from './contact-map.json';import {rowStatus,canSnap} from './circuit-graph.js';
+const $=id=>document.getElementById(id),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function reader(section=active>=0?active:0){const d=$('portfolio-reader');$('reader-tabs').replaceChildren();categories.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c.label;b.setAttribute('aria-pressed',String(i===section));b.onclick=()=>reader(i);$('reader-tabs').append(b)});$('reader-content').replaceChildren();const cat=categories[section];for(const p of cat.pages){const s=document.createElement('section'),h=document.createElement('h2'),sub=document.createElement('h3');h.textContent=p.heading;sub.textContent=p.sub;s.append(sub,h);for(const line of p.lines){const a=document.createElement('p');a.textContent=line;s.append(a)}for(const [text,url]of [...(p.links||[]),...(p.link?[['View project',p.link]]:[])]){const a=document.createElement('a');a.textContent=text+' ↗';a.href=url;a.target='_blank';a.rel='noopener noreferrer';s.append(a)}$('reader-content').append(s)}if(!d.open)d.showModal()}
+$('reader').onclick=()=>reader();$('read-current').onclick=()=>reader();$('close-reader').onclick=()=>$('portfolio-reader').close();$('fallback-read').onclick=()=>reader();$('portfolio-reader').addEventListener('click',e=>{if(e.target===$('portfolio-reader'))$('portfolio-reader').close()});
+import {panel} from './panel.js'
+import {loom} from './loom.js'
+import {fault} from './fault.js'
+import {canvasTex,led} from './components/kit.js'
+const canvas=$('world'),scene=new T.Scene(),camera=new T.PerspectiveCamera(39,innerWidth/innerHeight,.07,250),controls=new OrbitControls(camera,canvas)
+let renderer,hw,m,display,bundle,fx,holes,selected=-1,active=-1,page=0,power=true,follow=!reduced,lab=false,index=0,flight=null,trip=null,alarm=null,drag=null,down=null,view='wide',last=0
+const wires=[],outputs=[],occupied=new Map(),patch=new T.Group(),rings=new T.Group(),now=()=>performance.now()/1000,status=s=>$('status').textContent=s
+const stops=[
+['wide','01   /   INTERACTIVE PORTFOLIO','Inside DevDesk','Scroll through the circuit or open the lab to wire up my portfolio.'],
+['laptop','USB  /  5 V','Power source','The laptop feeds the Uno through USB. Follow the cable to the controller.',15],
+['arduino','ATmega328P','Arduino Uno','The controller samples the sensors and sends readings to the display.',13],
+['toggle','SW1  /  POWER','Toggle switch','Flip the lever in the lab to cut or restore power to the circuit.',7],
+['fuse','F1  /  PROTECTION','Fuse','An overload opens the fuse. Try Overload in the lab to see the failure sequence.',7],
+['breadboard','BUS  /  +5 V • GND','Breadboard','Each strip joins five sockets. Any free socket in the matching strip completes the link.',25],
+['resistor','R1  /  CURRENT LIMIT','Resistor','The resistor limits current through the indicator LED.',5],
+['led','OUTPUT  /  LIGHT','Status LED','A successful connection lights this indicator in the colour of your wire.',4],
+['ultrasonic','TRIG  /  ECHO','Ultrasonic range','One transducer sends a pulse. The other listens for the echo to measure distance.',8],
+['sound','INPUT  /  AUDIO','Microphone','The microphone turns sound into a changing electrical signal.',8],
+['smoke','INPUT  /  GAS','Gas sensor','The sensing element changes resistance as the air around it changes.',7],
+['flame','INPUT  /  INFRARED','Flame detector','The infrared receiver spots the simulated flare and triggers an alarm.',8],
+['buzzer','OUTPUT  /  AUDIO','Buzzer','The buzzer sounds a warning before the circuit fails.',6],
+['display','I²C  /  SDA • SCL','Sonar display','The sweep tracks simulated echoes. Connect About in the lab to reveal my ASCII portrait.',16]]
+function setup(){
+ renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
+ const soft=ext&&/swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+ renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(soft?.86:Math.min(devicePixelRatio,1.65))
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false
+ scene.background=new T.Color(0x071115);scene.environment=new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.08).texture;scene.environmentIntensity=.58
+ scene.add(new T.HemisphereLight(0xe9faff,0x588386,1.02))
+ const sun=new T.DirectionalLight(0xffefd3,2.05);sun.position.set(-22,38,11);sun.castShadow=true;sun.shadow.mapSize.set(soft?1024:2048,soft?1024:2048);Object.assign(sun.shadow.camera,{left:-33,right:33,top:29,bottom:-29,near:1,far:95});sun.shadow.normalBias=.026;scene.add(sun)
+ const rim=new T.DirectionalLight(0x7dcfff,1.13);rim.position.set(13,8,-20);scene.add(rim)
+ controls.enableDamping=true;controls.dampingFactor=.11;controls.maxPolarAngle=1.42;controls.minDistance=3;controls.maxDistance=165;controls.enablePan=true;controls.enabled=false
+ controls.addEventListener('start',()=>{if(lab)flight=null})
+ const tex=canvasTex(3456,2176,(g,w,h)=>{
+ g.fillStyle='#005842';g.fillRect(0,0,w,h)
+ for(let i=0;i<340000;i++){g.fillStyle=i%2?'#efffff12':'#00171833';g.fillRect(Math.random()*w,Math.random()*h,2,2)}
+ for(let axis=0;axis<2;axis++){
+ g.save();if(axis){g.translate(w,0);g.rotate(Math.PI/2)}
+ const W=axis?h:w,H=axis?w:h
+ for(let x=64;x<=W-64;x+=16){let big=x%64===0;g.fillStyle=big?'#b3ffce70':'#b3ffce23';g.fillRect(x,64,big?2:1,H-128);g.fillRect(x,64,2,big?-25:-10)
+ if(big){g.font='bold 19px monospace';g.fillStyle='#e6ffcad0';g.fillText(x/64-1,x-6,30)}}
+ g.restore()}
+ g.strokeStyle='#c7ffcd88';g.lineWidth=3;g.strokeRect(64,64,w-128,h-128)
+ g.fillStyle='#daffbe';g.font='bold 40px monospace';g.fillText('DEV DESK   /   ESD–01',2350,1996)
+ })
+ box(scene,260,2,280,mat(0x041017,.96,0,{envMapIntensity:.04}),0,-1.34,0)
+ bench(scene,box,cyl,mat,label,M)
+ box(scene,54,.44,34,mat(0x003526),0,-.1,0)
+ const face=add(scene,new T.PlaneGeometry(54,34),mat(0xffffff,.85,0,{map:tex}),0,.13,0);face.rotation.x=-Math.PI/2;face.castShadow=false
+ scene.add(patch,rings);tex.anisotropy=2
 }
-$("close-reader").onclick = () => $("reader").close();
-$("fallback-reader").onclick = reader;
-function fail(e) {
-  failures.push(String(e));
-  $("loader").hidden = true;
-  $("fallback").hidden = false;
-  console.error(e);
+function move(p,width,tilt=.22,seconds=.86,offset=0){
+ const d=Math.max(width/camera.aspect,width*.62)/.68
+ const target=p.clone().add(V(0,0,offset*d))
+ const end=target.clone().add(V(0,Math.cos(tilt)*d,Math.sin(tilt)*d))
+ flight={start:now(),length:reduced?0:seconds,from:camera.position.clone(),to:end,a:controls.target.clone(),b:target}
+ if(!seconds||reduced)fly(now())
 }
-try {
-  renderer = new T.WebGLRenderer({
-    canvas: $("world"),
-    antialias: true,
-    powerPreference: "high-performance",
-  });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  renderer.setSize(innerWidth, innerHeight);
-  renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.91;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
-  scene = setup(renderer);
-  camera = new T.PerspectiveCamera(43, innerWidth / innerHeight, 0.08, 220);
-  controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.09;
-  controls.minDistance = 3;
-  controls.maxDistance = 115;
-  controls.maxPolarAngle = Math.PI * 0.47;
-  director = new Director(camera, controls);
-} catch (e) {
-  fail(e);
+function fly(t){if(!flight)return;const f=flight,u=f.length?Math.min(1,Math.max(0,(t-f.start)/f.length)):1,k=u*u*(3-2*u)
+ camera.position.lerpVectors(f.from,f.to,k);controls.target.lerpVectors(f.a,f.b,k);if(u===1)flight=null}
+function wide(s=.85){view='wide';move(V(0,.65,0),58,.36,s,lab?.018:.015)}
+function scope(){view='scope';move(display.center,Math.max(15.6,12.5*camera.aspect),.57,.8,.036)}
+function focus(i,instant=false){
+ document.body.classList.toggle("intro",!i);index=i;const [key,tag,title,desc,width]=stops[i]
+ $('stage').textContent=tag;$('title').textContent=title;$('desc').textContent=desc;$('count').textContent=String(i+1).padStart(2,0)+' / '+stops.length
+ $('back').disabled=!i;$('next').textContent=!i?'Start tour →':i===stops.length-1?'Enter lab →':'Next →';$('track').style.width=(i+1)/stops.length*100+'%'
+ if(!reduced&&!instant)document.querySelector('article').animate([{opacity:0,transform:'translateY(16px)',clipPath:'inset(0 95% 0 0)'},{opacity:1,transform:'none',clipPath:'inset(0)'}],{duration:600,easing:'ease-out'})
+ if(!i)wide(instant?0:.85);else move(m[key].center,width,key==='display'?.57:key==='breadboard'?.07:.52,instant?0:.86,.055)
 }
-function proxy(root, center, size, data) {
-  const o = add(
-    root,
-    new T.BoxGeometry(...size),
-    new T.MeshBasicMaterial({ visible: false }),
-    ...center,
-  );
-  Object.assign(o.userData, data);
-  o.castShadow = o.receiveShadow = false;
-  proxies.push(o);
-  return o;
+function advance(n){if(index+n>=stops.length)enter();else focus(Math.max(0,index+n))}
+function mode(on){lab=on;$('lab').hidden=!on;$('tour').hidden=on;$('skip').textContent=on?'Tour ↺':'Open lab';controls.enabled=on}
+function enter(){document.body.classList.remove('intro');mode(true);wide();status('Pick a lead or drag its tip to the matching strip.');ui()}
+function ui(){
+ $('live').textContent=alarm!==null?'⚠ FAULT':power?'● USB 5V':'○ OFF'
+ $('power').textContent=power?'⏻ On':'⏻ Off';$('follow').textContent=follow?'Follow ✓':'Follow'
+ $('pages').hidden=active<0||!power||alarm!==null
+ if(active>=0)$('read-current').textContent=categories[active].label+'  ·  '+(page+1)+' / '+categories[active].pages.length+'  ↗'
+ Array.from($('leads').children).forEach((b,i)=>{b.setAttribute('aria-pressed',selected===i);b.textContent=categories[i].label+(wires[i].terminal?.group===outputs[i].group?' ✓':'')})
 }
-function ring(point, color) {
-  const r = new T.Mesh(
-    new T.TorusGeometry(0.115, 0.018, 6, 20),
-    new T.MeshBasicMaterial({
-      color,
-      depthTest: false,
-      transparent: true,
-      opacity: 0.9,
-    }),
-  );
-  r.rotation.x = -Math.PI / 2;
-  r.position.copy(point).y += 0.026;
-  r.renderOrder = 4;
-  scene.add(r);
-  return r;
+const ray=new T.Raycaster(),plane=new T.Plane(V(0,1,0)),pointer=new T.Vector2(),markerGeo=new T.TorusGeometry(.126,.025,6,24),markerMat=new T.MeshBasicMaterial({depthTest:false,transparent:true}),signal=new T.Group(),lamp=new T.PointLight(0x52ffeb,3,4)
+let indicator,step=-1
+function sockets(){
+ const b=m.breadboard;holes=contacts.map(h=>({...h,point:V(h.x,h.y,h.z).multiplyScalar(b.scale).add(b.root.position)}));plane.constant=-holes[0].point.y
+ const rows=[...new Set(holes.filter(h=>h.z>0&&h.group.startsWith('column:')).sort((a,b)=>a.x-b.x).map(h=>h.group))]
+ box(patch,20,.18,1.28,mat(0x061b22),-10,.23,12.85)
+ categories.forEach((c,i)=>{
+ const row=holes.filter(h=>h.group===rows[5+i*7]).sort((a,b)=>b.z-a.z),socket=row[0],x=socket.point.x
+ outputs.push(socket);occupied.set(socket.id,'output')
+ const anchor=V(x,.4,12.55),rest=V(x+.36,.22,9.15),w=new Wire(patch,i,c.color,c.label,anchor,rest,8.6)
+ w.rest=rest;w.hit.userData.wire=i;w.hit.scale.setScalar(1.6);wires.push(w)
+ cyl(patch,.23,.16,mat(c.color),x,.36,12.55)
+ label(patch,c.code,1.86,.44,x,.33,13.13,c.color)
+ label(patch,c.code,1.54,.32,x,b.bounds.max.y+.025,socket.point.z+.37,'#04111a',c.color)
+ const btn=document.createElement('button');btn.style.setProperty('--c',c.color);btn.onclick=()=>choose(i);$('leads').append(btn)
+ })
+ for(let i=0;i<18;i++){const p=add(signal,new T.SphereGeometry(.145-i*.006,12,8),new T.MeshBasicMaterial({color:i<3?0xffffff:0x31ffda,transparent:true,opacity:1-i/19,depthTest:false}),0,0,0);p.renderOrder=12;p.castShadow=false}
+ scene.add(signal,lamp);signal.visible=lamp.visible=false;indicator=led(scene,0x00ff99,...m.led.center.toArray(),.12)
 }
-function updateMarkers() {
-  for (const r of markers) {
-    scene.remove(r);
-    r.geometry.dispose();
-    r.material.dispose();
-  }
-  markers = [];
-  if (!ready || machine.mode === "exploded") return;
-  for (const h of holes.filter(
-    (h) => h.group === outputs[selected].group && !occupied.has(h.id),
-  ))
-    markers.push(ring(h.point, categories[selected].color));
-  pads.forEach((p, i) => {
-    p.material.emissive.set(i === selected ? categories[i].color : 0);
-    p.material.emissiveIntensity = i === selected ? 0.5 : 0;
-  });
+function highlight(){
+ rings.clear();if(selected<0)return
+ markerMat.color.set(categories[selected].color)
+ for(const h of holes)if(h.group===outputs[selected].group&&!occupied.has(h.id)){
+ const r=new T.Mesh(markerGeo,markerMat);r.rotation.x=-Math.PI/2;r.position.copy(h.point).y+=.06;r.renderOrder=10;rings.add(r)}
 }
-function updateScreen() {
-  oled.power = power;
-  oled.channel = selected;
-  oled.page = page;
-  oled.input = input;
-  oled.mode = machine.mode;
-  oled.connected = power && machine.mode === "active" && signalReady;
-  oled.draw(now(), machine.remaining(now()));
-  $("live").textContent = "";
+function choose(i,zoom=true){
+ if(alarm!==null)return
+ selected=i;trip=null;highlight();ui()
+ if(zoom){view='pin';move(outputs[i].point.clone().add(V(0,0,-.6)),7,.067,.66,.015)}
+ status(categories[i].label+'   ·   Tap a glowing socket to plug in. Tap the lead again on the board to unplug.')
 }
-function seedWire() {
-  const end = wire.end;
-  wire.p.forEach((p, i) => {
-    const t = i / (wire.p.length - 1);
-    p.copy(wire.anchor).lerp(end, t);
-    p.y += Math.sin(t * Math.PI) * 1.0;
-    wire.q[i].copy(p);
-  });
-  wire.calm = 0;
-  wire.tail.position.copy(wire.anchor);
+function detach(w){if(w.terminal)occupied.delete(w.terminal.id);w.terminal=null;w.end.copy(w.rest);if(active===w.key)active=-1;trip=null;highlight();ui()}
+function plug(i,h){
+ if(!canSnap(h,occupied,i)){status('Socket occupied. Pick a free hole in the highlighted strip.');return}
+ const w=wires[i];detach(w);w.terminal=h;w.end.copy(h.point);occupied.set(h.id,i);highlight();ui()
+ if(!power)return status('Connected with power off. Switch on to test.')
+ if(h.group===outputs[i].group)send(i)
+ else if(h.group.startsWith('rail:')||outputs.some(o=>o.group===h.group))fail()
+ else status('Open circuit. Tap a glowing socket to move the plug.')
 }
-function choose(i, focus = true) {
-  if (!ready || machine.mode === "exploded") return;
-  selected = i;
-  page = 0;
-  signalReady = false;
-  machine.cancel();
-  if (wire.terminal) occupied.delete(wire.terminal.id);
-  wire.terminal = null;
-  wire.anchor.copy(pads[i].getWorldPosition(V())).y = 0.48;
-  wire.rest = V(-7, 0.2, 7.3);
-  wire.end.copy(wire.rest);
-  wire.insulation.color.set(categories[i].color);
-  seedWire();
-  updateMarkers();
-  updateScreen();
-  if (focus) director.board();
-  $("hint").textContent = categories[i].label + " · patch the lit strip";
-  audio.play("click", 0.5);
+function send(i){
+ flight=null;
+ trip={i,start:now(),path:null};rings.clear();active=-1;page=0;ui();status('Tracing '+categories[i].label+'   /   USB → signal → display')
 }
-function disconnect() {
-  if (machine.mode === "exploded") return;
-  if (wire.terminal) occupied.delete(wire.terminal.id);
-  wire.terminal = null;
-  machine.cancel();
-  signalReady = false;
-  wire.calm = 0;
-  updateScreen();
-  updateMarkers();
+function pulse(t,dt){
+ signal.visible=lamp.visible=false
+ if(!trip)return
+ const {i,start}=trip,w=wires[i],age=t-start
+ if(age<.3)return
+ if(!trip.path){
+ const points=[...bundle.routes.usb,...bundle.routes.return,w.anchor,...w.p,w.terminal.point,...bundle.routes.patch[i]]
+ const key=['ultrasonic','sound','flame','smoke','buzzer','led','sound','ultrasonic'][i]
+ const feed=bundle.routes[key],a=feed[0]
+ points.push(...feed)
+ trip.path=new T.CurvePath()
+ for(let j=1;j<points.length;j++)if(points[j].distanceTo(points[j-1])>.0001)trip.path.add(new T.LineCurve3(points[j-1],points[j]))
+ }
+ const u=Math.min(1,(age-.3)/(reduced?1:9)),p=trip.path.getPoint(u)
+ signal.visible=lamp.visible=true;lamp.position.copy(p).y+=.55
+ signal.children.forEach((o,j)=>o.position.copy(trip.path.getPoint(Math.max(0,u-j*.00094))).y+=.07)
+ if(follow&&!reduced){
+ const at=trip.path.getPoint(Math.min(1,u+.005)),blend=1-Math.exp(-dt*10)
+ controls.target.lerp(at,blend);camera.position.lerp(at.clone().add(V(0,Math.max(12,10/camera.aspect),4)),blend);flight=null
+ }
+ if(u>=1){active=i;trip=null;selected=-1;scope();ui();status('Use the pushbuttons to browse. Select another lead to reconnect.')}
 }
-function evaluate() {
-  signalReady = false;
-  if (!power || !wire.terminal) {
-    machine.cancel();
-    updateScreen();
-    return;
-  }
-  if (wire.terminal.group === outputs[selected].group) {
-    machine.correct();
-    phaseStage = -1;
-    signalStarted = now();
-    director.manual = false;
-    director.last = "";
-    audio.play("pulse", 0.5);
-  } else {
-    if (machine.wrong(now())) {
-      lastWarning = -1;
-      director.oled(hw.models.oled.center);
-      $("hint").textContent =
-        "Wrong contact · remove the lead or patch the lit strip";
-      audio.play("warning", 0.75);
-    }
-  }
-  updateScreen();
+function fail(){
+ if(alarm!==null||!power)return
+ alarm=now();step=-1;trip=null;selected=-1;active=-1;highlight();fx.start();ui();controls.enabled=false
 }
-function connect(h) {
-  if (
-    machine.mode === "exploded" ||
-    !h ||
-    (occupied.has(h.id) && occupied.get(h.id) !== "lead")
-  )
-    return false;
-  if (wire.terminal) occupied.delete(wire.terminal.id);
-  wire.terminal = h;
-  wire.end.copy(h.point);
-  wire.calm = 0;
-  wire.hit.scale.setScalar(0.4);
-  occupied.set(h.id, "lead");
-  audio.play("click", 0.7);
-  evaluate();
-  updateMarkers();
-  shadow();
-  return true;
+function hazard(t){
+ const age=t-alarm;fx.update(age)
+ const j=age<.82?0:age<1.85?1:age<2.48?2:age<4.22?3:age<5?4:5
+ if(j===step)return;step=j
+ status(['Overload   /   Fuse open','Resistor failure','Infrared spike detected','Flame alarm   /   Buzzer active','Critical fault','Circuit offline. Press Reset to rebuild.'][j])
+ if(j<3)move(m[['fuse','resistor','flame'][j]].center,8,.52,.38)
+ if(j===3)scope()
+ if(j===4)wide(.73)
+ if(j===5){patch.visible=bundle.group.visible=false;if(hw.extras)hw.extras.visible=false;controls.enabled=true}
+ renderer.shadowMap.needsUpdate=true
 }
-function setPower(on) {
-  if (!ready || machine.mode === "exploded") return;
-  power = on;
-  hw.models.toggle.lever.rotation.z = on ? -0.35 : 0.35;
-  audio.play("click", 0.75);
-  evaluate();
-  updateScreen();
-  shadow();
-  $("hint").textContent = on
-    ? "Touch a colored socket · patch the lit strip"
-    : "Flip the switch to begin";
+function reset(){
+ fx.reset();alarm=trip=null;step=-1;patch.visible=bundle.group.visible=true;if(hw.extras)hw.extras.visible=true
+ selected=active=-1;power=true;page=0;wires.forEach(detach);renderer.shadowMap.needsUpdate=true;enter()
 }
-function nextPage() {
-  if (machine.mode !== "active" || !signalReady) return;
-  page = (page + 1) % categories[selected].pages.length;
-  lastPress = now();
-  audio.play("click", 0.5);
-  updateScreen();
+function toggle(){
+ power=!power;trip=null;active=-1;ui();status(power?'USB connected. Choose a lead.':'Power off. Patch a lead or restore power.')
+ if(power){
+ if(wires.some(w=>w.terminal&&(w.terminal.group.startsWith('rail:')||outputs.some((o,i)=>i!==w.key&&o.group===w.terminal.group))))return fail()
+ const w=wires.find(w=>w.terminal?.group===outputs[w.key].group);if(w)send(w.key)
+ }}
+function press(cap,d){cap.position.z=.255;setTimeout(()=>cap.position.z=.346,150);turn(d)}
+function turn(d){if(active<0){scope();return}const n=categories[active].pages.length;page=(page+d+n)%n;ui()}
+function cast(e){pointer.set(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight);ray.setFromCamera(pointer,camera)}
+function hit(obj){return ray.intersectObject(obj,true).length>0}
+function nearby(e){
+ cast(e);const p=ray.ray.intersectPlane(plane,V());if(!p)return null
+ let best=null,dist=.265
+ for(const h of holes){const d=h.point.distanceTo(p);if(d<dist){dist=d;best=h}}
+ return best
 }
-function shadow() {
-  if (renderer) renderer.shadowMap.needsUpdate = true;
+function board(){view='board';move(V(-10,1,6.45),24,.035,.72,.04)}
+function events(){
+ const on=(id,fn)=>$(id).onclick=()=>{if(alarm===null)fn()}
+ $('skip').onclick=$('home').onclick=()=>{if(lab){reset();mode(false);focus(0)}else enter()}
+ $('home').onclick=()=>{reset();mode(false);focus(0)}
+ $('reset').onclick=reset;on('back',()=>advance(-1));on('next',()=>advance(1));on('power',toggle);on('board',board);on('scope',()=>{active=-1;trip=null;scope();ui();status('Sonar   /   Simulated echo sweep')})
+ on('follow',()=>{follow=!follow;ui()});on('fault',()=>{if(power)fail();else status('Switch on power first.')})
+ on('prev',()=>turn(-1));on('more',()=>turn(1))
+ window.addEventListener('pointerdown',()=>fx.unlock(),{once:true,capture:true})
+ let lastScroll=-1
+ canvas.addEventListener('wheel',e=>{if(!lab&&Math.abs(e.deltaY)>2&&now()-lastScroll>.54){lastScroll=now();advance(Math.sign(e.deltaY))}},{passive:true})
+ window.addEventListener('keydown',e=>{
+ if($('portfolio-reader').open||alarm!==null)return
+ if(!lab){if(['ArrowRight','ArrowDown'].includes(e.key))advance(1);if(['ArrowLeft','ArrowUp'].includes(e.key))advance(-1);return}
+ if(/^[1-8]$/.test(e.key))choose(+e.key-1)
+ if(e.key==='Enter'&&selected>=0&&document.activeElement.tagName!=='BUTTON')plug(selected,holes.find(h=>h.group===outputs[selected].group&&!occupied.has(h.id)))
+ if(e.key==='Escape'){selected=-1;trip=null;highlight();wide();ui()}
+ if(e.key==='Delete'&&selected>=0)detach(wires[selected])
+ })
+ canvas.addEventListener('pointerdown',e=>{
+ if(alarm!==null||!e.isPrimary)return
+ down={x:e.clientX,y:e.clientY};if(!lab)return
+ if(trip){follow=false;ui()}
+ cast(e);const h=ray.intersectObjects(wires.map(w=>w.hit))[0]
+ if(h){drag=wires[h.object.userData.wire];choose(drag.key,false);flight=null;controls.enabled=false;e.stopImmediatePropagation();canvas.setPointerCapture(e.pointerId)}
+ },true)
+ canvas.addEventListener('pointermove',e=>{
+ if(!lab||alarm!==null||!e.isPrimary||trip)return
+ const h=nearby(e)
+ if(drag&&down&&Math.hypot(down.x-e.clientX,down.y-e.clientY)>4){
+ if(!drag.held){detach(drag);drag.held=true;status('Release over the lit strip. Drop outside the board for a closer view.')}
+ const p=ray.ray.intersectPlane(plane,V());if(p)drag.end.copy(h?h.point:p).y+=.15
+ }
+ $('tip').hidden=!h||selected<0
+ if(h&&selected>=0){$('tip').style.left=Math.min(innerWidth-145,e.clientX+10)+'px';$('tip').style.top=Math.max(8,e.clientY-46)+'px';$('tip').textContent='#'+h.id+' '+(occupied.has(h.id)?'OCCUPIED':h.group===outputs[selected].group?'✓ MATCH':h.group.startsWith('rail:')?'⚠ RAIL':'OPEN')}
+ })
+ function release(e){
+ if(!down||!e.isPrimary)return
+ const dx=e.clientX-down.x,dy=e.clientY-down.y;down=null;$('tip').hidden=true
+ if(!lab){if(Math.abs(dy)>38)advance(-Math.sign(dy));return}
+ if(drag){
+ const w=drag;drag=null;controls.enabled=true
+ if(w.held){w.held=false;let h=nearby(e)
+ if(h&&occupied.has(h.id)&&h.group===outputs[w.key].group)h=holes.find(c=>c.group===h.group&&!occupied.has(c.id))
+ if(h&&!occupied.has(h.id))plug(w.key,h);else{w.end.copy(w.rest);choose(w.key)}}
+ else if(w.terminal){detach(w);status('Lead disconnected. Select a new socket.')}else choose(w.key)
+ return}
+ if(Math.hypot(dx,dy)>7||alarm!==null)return
+ const h=nearby(e)
+ if(hit(display.next))return press(display.next,1)
+ if(hit(display.prev))return press(display.prev,-1)
+ if(hit(m.toggle.root))return toggle()
+ if(h&&selected>=0){const owner=occupied.get(h.id);if(typeof owner==='number'){detach(wires[owner]);return status('Disconnected. Choose a free socket.')}return plug(selected,h)}
+ if(hit(display.root))return scope()
+ if(hit(m.breadboard.root))return board()
+ wide()
+ }
+ canvas.addEventListener('pointerup',release)
+ canvas.addEventListener('pointercancel',()=>{if(drag){drag.held=false;if(!drag.terminal)drag.end.copy(drag.rest);drag=null;controls.enabled=lab}down=null;$('tip').hidden=true})
+ window.onresize=()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(!lab)focus(index,true);else if(view==='scope')scope();else if(view==='board')board();else if(view==='pin'&&selected>=0)choose(selected);else wide()}
 }
-let debris, glow, hover;
-async function boot() {
-  if (!renderer) return;
-  try {
-    hw = await loadHardware(scene, oled.texture, (n, total, name) => {
-      $("progress").value = n;
-      $("load-text").textContent = "Assembling " + name + "…";
-    });
-    const b = hw.models.board;
-    holes = contacts.map((h) => ({
-      ...h,
-      point: V(
-        h.x * b.scale + b.root.position.x,
-        h.y * b.scale + b.root.position.y,
-        h.z * b.scale + b.root.position.z,
-      ),
-    }));
-    boardPlane.constant = -holes[0].point.y;
-    const groups = [
-      ...new Set(
-        holes
-          .filter((h) => h.group.startsWith("column:") && h.z > 0)
-          .map((h) => h.group),
-      ),
-    ].sort(
-      (a, c) =>
-        holes.find((h) => h.group === a).x - holes.find((h) => h.group === c).x,
-    );
-    const dock = new T.Group();
-    scene.add(dock);
-    hw.parts.push(dock);
-    box(dock, 21, 0.25, 2.5, mat(0x788f7a, 0.6), -7.25, 0.2, 11.6);
-    for (let i = 0; i < 8; i++) {
-      const point = V(-16 + i * 2.5, 0.46, 11.1);
-      const pad = cyl(
-        dock,
-        0.38,
-        0.25,
-        mat(categories[i].color, 0.35, 0.2, {
-          emissive: categories[i].color,
-          emissiveIntensity: 0,
-        }),
-        point.x,
-        point.y,
-        point.z,
-      );
-      pads.push(pad);
-      cyl(dock, 0.14, 0.03, M.black, point.x, 0.6, point.z);
-      label(
-        dock,
-        categories[i].code,
-        1.95,
-        0.27,
-        point.x,
-        0.34,
-        12.45,
-        "#223c2c",
-      );
-      proxy(dock, [point.x, 0.55, point.z], [1.5, 1.1, 1.5], { channel: i });
-      const row = holes
-        .filter((h) => h.group === groups[[5, 12, 19, 26, 33, 40, 47, 54][i]])
-        .sort((a, c) => c.z - a.z);
-      outputs.push(row[0]);
-      occupied.set(row[0].id, "fixed");
-      const pin = cyl(
-        scene,
-        0.045,
-        0.25,
-        mat(categories[i].color, 0.4, 0.5),
-        row[0].point.x,
-        row[0].point.y + 0.08,
-        row[0].point.z,
-        8,
-      );
-      hw.parts.push(pin);
-    }
-    wire = new Wire(
-      scene,
-      "patch",
-      categories[0].color,
-      "patch",
-      V(-16, 0.48, 11.1),
-      V(-7, 0.2, 7.3),
-      12,
-    );
-    wire.rest = wire.end.clone();
-    wire.hit.userData = { action: "lead" };
-    proxies.push(wire.hit);
-    const assignments = {
-      arduino: 0,
-      ultrasonic: 1,
-      sound: 2,
-      flame: 3,
-      smoke: 4,
-      buzzer: 5,
-      led: 6,
-    };
-    for (const [key, i] of Object.entries(assignments)) {
-      const m = hw.models[key],
-        s = m.bounds.getSize(V());
-      proxy(
-        scene,
-        m.center.toArray(),
-        [Math.max(s.x, 1.2), Math.max(s.y, 1.2), Math.max(s.z, 1.3)],
-        { channel: i },
-      );
-    }
-    proxy(hw.models.toggle.root, [0, 1.2, 0], [2.1, 3, 2.1], {
-      action: "power",
-    });
-    proxy(hw.models.oled.root, [0, 4.3, 0.1], [12, 7.5, 0.6], {
-      action: "oled",
-    });
-    proxy(hw.models.next.root, [0, 0.35, 0], [3, 0.9, 2], { action: "next" });
-    proxy(hw.models.knob.root, [0, 1.3, 0], [1.8, 3, 1.8], { action: "input" });
-    proxy(
-      scene,
-      hw.models.board.center.toArray(),
-      hw.models.board.bounds
-        .getSize(V())
-        .add(V(0, 0.3, 0))
-        .toArray(),
-      { action: "board" },
-    );
-    for (let i = 0; i < 5; i++) {
-      const p = add(
-        scene,
-        new T.SphereGeometry(0.105 - i * 0.011, 12, 8),
-        new T.MeshBasicMaterial({ color: categories[0].color }),
-      );
-      p.visible = false;
-      pulse.push(p);
-    }
-    for (let i = 0; i < 3; i++) {
-      const r = new T.Mesh(
-        new T.RingGeometry(0.35, 0.37, 36),
-        new T.MeshBasicMaterial({
-          color: 0x4ba99a,
-          transparent: true,
-          opacity: 0.2,
-          side: T.DoubleSide,
-          depthWrite: false,
-        }),
-      );
-      r.rotation.x = -Math.PI / 2;
-      r.visible = false;
-      scene.add(r);
-      sensorWaves.push(r);
-    }
-    hover = ring(V(), 0xd5f8bf);
-    hover.visible = false;
-    const lightTex = canvasTex(64, 64, (g) => {
-      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      grad.addColorStop(0, "#ffffff");
-      grad.addColorStop(0.3, "#ffffff88");
-      grad.addColorStop(1, "#ffffff00");
-      g.fillStyle = grad;
-      g.fillRect(0, 0, 64, 64);
-    });
-    glow = new T.Sprite(
-      new T.SpriteMaterial({
-        map: lightTex,
-        color: 0x69d299,
-        transparent: true,
-        blending: T.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    glow.position.copy(hw.models.led.center).y += 0.8;
-    glow.scale.setScalar(2.5);
-    scene.add(glow);
-    debris = new T.InstancedMesh(
-      new T.BoxGeometry(0.1, 0.08, 0.17),
-      mat(0xc1a476, 0.4, 0.5),
-      90,
-    );
-    debris.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    debris.visible = false;
-    scene.add(debris);
-    ready = true;
-    choose(0, false);
-    $("loader").hidden = true;
-    shadow();
-    animate(performance.now());
-  } catch (e) {
-    fail(e);
-  }
+function render(){
+ const t=now(),dt=Math.min(.4,t-last);last=t
+ for(const w of wires){if(w.held||w.calm<10||w.p.at(-1).distanceTo(w.end)>.49){for(let i=0;i<3;i++)w.step(hw.obstacles);w.draw()}}
+ if(alarm!==null)hazard(t)
+ fly(t);pulse(t,dt);controls.update()
+ annotate(lab?0:index,t,camera,m[stops[index][0]]?.center,reduced)
+ markerMat.opacity=.84+.16*Math.sin(t*7)
+ display.screen.visible=power
+ display.update(t,active,page,alarm!==null&&t-alarm>=2.4?'FLAME DETECTED':'')
+ m.toggle.lever.rotation.z=power?-.38:.38
+ indicator.mesh.visible=active>=0&&power&&alarm===null;indicator.set(indicator.mesh.visible?2:0,active>=0?categories[active].color:0)
+ renderer.render(scene,camera);requestAnimationFrame(render)
 }
-function snapshotExplosion() {
-  const center = faultOrigin;
-  explosionRecords = hw.parts.map((root, i) => {
-    root.updateMatrixWorld(true);
-    const bounds = new T.Box3().setFromObject(root),
-      c = bounds.isEmpty() ? root.position.clone() : bounds.getCenter(V()),
-      direction = c.clone().sub(center);
-    direction.y = 0;
-    direction.normalize();
-    return {
-      root,
-      p: root.position.clone(),
-      q: root.quaternion.clone(),
-      s: root.scale.clone(),
-      minY: bounds.isEmpty() ? 0 : bounds.min.y,
-      v: direction.multiplyScalar(3.5 + (i % 5)).add(V(0, 8 + (i % 4), 0)),
-      spin: V(0.6 + (i % 3) * 0.2, (i % 5) * 0.4, 0.3),
-    };
-  });
-  wire.mesh.visible = wire.plug.visible = wire.tail.visible = false;
-  markers.forEach((r) => (r.visible = false));
-  hover.visible = false;
-  debris.visible = !reduced;
-  director.fault(center);
-  audio.play("blast", 0.8);
-  restoring = false;
-  $("hint").textContent = "";
+async function boot(){
+ setup();hw=await hardware(scene,null,(n,k,key)=>$('load-status').textContent=key.toUpperCase());m=hw.models;display=m.display=panel(scene);sockets();bundle=loom(scene,hw,outputs)
+ bundle.reserved.forEach(id=>occupied.set(id,'fixed'))
+ for(const [key,o] of Object.entries(m))if(!['toggle','display'].includes(key))batch(o.root)
+ batch(hw.extras);batch(bundle.group);annotate=readout(scene)
+ m.breadboard.root.traverse(o=>{if(o.material?.color?.r>.65&&o.material.color.b>.6){o.material.color.multiplyScalar(.73);o.material.roughness=.8}})
+ fx=fault(scene,m)
+ for(let i=0;i<80;i++)wires.forEach(w=>w.step(hw.obstacles))
+ wires.forEach(w=>w.draw());renderer.shadowMap.needsUpdate=true
+ events();focus(0,true);ui();render();$('loading').hidden=true
+ window.devdesk={wires,outputs,holes,choose,plug,focus,project(p){const q=p.clone().project(camera);return [(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2]},state:()=>({active,selected,power,alarm,step,index,page,lab,draws:renderer.info.render.calls})}
 }
-function restore() {
-  for (const r of explosionRecords) {
-    r.root.position.copy(r.p);
-    r.root.quaternion.copy(r.q);
-    r.root.scale.copy(r.s);
-  }
-  explosionRecords = [];
-  debris.visible = false;
-  wire.mesh.visible = wire.plug.visible = wire.tail.visible = true;
-  power = false;
-  input = 38;
-  hw.models.toggle.lever.rotation.z = 0.35;
-  wire.hit.scale.setScalar(1);
-  choose(0, false);
-  oled.connected = false;
-  director.overview();
-  updateScreen();
-  shadow();
-  $("hint").textContent = "Circuit restored · flip the switch to begin";
-}
-function animateExplosion(t) {
-  if (t > 3.8 && !restoring) {
-    audio.play("restore", 0.6);
-    restoring = true;
-  }
-  const blend = T.MathUtils.smoothstep(t, 3.4, 5);
-  for (const r of explosionRecords) {
-    if (reduced) {
-      r.root.visible = t > 1.5;
-      continue;
-    }
-    const fly = Math.min(t, 2.2),
-      delta = r.v.clone().multiplyScalar(fly);
-    delta.y -= 4.5 * fly * fly;
-    const y = Math.max(0.15 - r.minY, delta.y);
-    delta.y = y;
-    r.root.position.copy(r.p).addScaledVector(delta, 1 - blend);
-    const q = new T.Quaternion().setFromEuler(
-      new T.Euler(r.spin.x * fly, r.spin.y * fly, r.spin.z * fly),
-    );
-    r.root.quaternion.copy(r.q).multiply(q).slerp(r.q, blend);
-  }
-  const dummy = new T.Object3D();
-  for (let i = 0; i < 90; i++) {
-    const a = i * 2.39996,
-      speed = 3 + (i % 9),
-      tt = Math.min(t, 2),
-      r = speed * tt;
-    dummy.position.set(
-      faultOrigin.x + Math.cos(a) * r,
-      Math.max(0.18, 1 + (5 + (i % 6)) * tt - 6 * tt * tt),
-      faultOrigin.z + Math.sin(a) * r,
-    );
-    dummy.position.lerp(faultOrigin, blend);
-    dummy.rotation.set(t + i * 0.2, t * 0.7 + i, t * 0.3);
-    dummy.scale.setScalar((1 - blend) * (0.4 + (i % 3) * 0.3));
-    dummy.updateMatrix();
-    debris.setMatrixAt(i, dummy.matrix);
-  }
-  debris.instanceMatrix.needsUpdate = true;
-  shadow();
-}
-function led(active, color) {
-  glow.visible = active;
-  glow.material.color.set(color);
-  hw.models.led.root.traverse((o) => {
-    if (!o.isMesh || !o.material?.name?.includes("led_red")) return;
-    if (!o.userData.live) {
-      o.material = o.material.clone();
-      o.userData.live = true;
-    }
-    o.material.color.set(active ? color : 0x66735d);
-    o.material.emissive.set(active ? color : 0);
-    o.material.emissiveIntensity = active ? 1.3 : 0;
-  });
-}
-let phaseStage = -1;
-function animate(time) {
-  requestAnimationFrame(animate);
-  if (!ready) return;
-  const current = now(),
-    elapsed = Math.min((time - last) / 1000, 1);
-  last = time;
-  const event = machine.tick(current);
-  if (event === "explode") {
-    oled.mode = "exploded";
-    snapshotExplosion();
-  }
-  if (event === "reset") {
-    for (const r of explosionRecords) r.root.visible = true;
-    restore();
-  }
-  if (machine.mode === "exploded") animateExplosion(machine.elapsed(current));
-  else {
-    wire.seg =
-      (wire.anchor.distanceTo(wire.end) * 1.12 + 1) / (wire.p.length - 1);
-    wire.step(hw.obstacles);
-    wire.draw();
-  }
-  director.step(elapsed);
-  controls.update();
-  pulse.forEach((p) => (p.visible = false));
-  sensorWaves.forEach((r) => (r.visible = false));
-  let ledOn = false,
-    color = categories[selected].color;
-  if (machine.mode === "countdown") {
-    const rem = machine.remaining(current),
-      second = Math.ceil(rem);
-    if (second !== lastWarning) {
-      audio.play("warning", 0.5);
-      lastWarning = second;
-    }
-    ledOn = Math.floor(current / 140) % 2 === 0;
-    color = "#ed8456";
-  } else if (power && machine.mode === "active") {
-    const t = (current - signalStarted) / 1000,
-      stage = Math.min(4, Math.floor(t / 1.05)),
-      m = hw.models,
-      sensorKey = [
-        "ultrasonic",
-        "ultrasonic",
-        "sound",
-        "flame",
-        "smoke",
-        "buzzer",
-        "led",
-        "sound",
-      ][selected],
-      sensor = m[sensorKey].center;
-    const targets = [
-      outputs[selected].point,
-      m.arduino.center,
-      sensor,
-      m.led.center,
-      m.oled.center,
-    ];
-    if (stage !== phaseStage) {
-      phaseStage = stage;
-      director.follow(
-        ["patch", "controller", "sensor", "led", "oled"][stage],
-        targets[stage],
-      );
-    }
-    if (stage >= 4 && !signalReady) {
-      signalReady = true;
-      $("hint").textContent =
-        "NEXT key: more content · touch the OLED to move closer";
-      updateScreen();
-    }
-    const q = (current % 2300) / 2300;
-    let points =
-      stage === 0
-        ? wire.p
-        : stage === 1
-          ? [outputs[selected].point, V(-8, 1.2, -0.2), m.arduino.center]
-          : stage === 2
-            ? [
-                m.arduino.center,
-                V(-8, 0.4, -11.4),
-                V(sensor.x, 0.4, -11.4),
-                sensor,
-              ]
-            : stage === 3
-              ? [sensor, V(2, 0.4, -11.4), V(2, 0.4, 1), m.led.center]
-              : [
-                  m.led.center,
-                  V(6, 0.3, 3.2),
-                  V(6, 0.3, -4.2),
-                  V(12, 0.3, -4.2),
-                  m.oled.center,
-                ];
-    const curve = new T.CatmullRomCurve3(points);
-    for (let i = 0; i < pulse.length; i++) {
-      pulse[i].visible = !reduced;
-      pulse[i].position.copy(
-        curve.getPoint(T.MathUtils.clamp(q - i * 0.02, 0, 1)),
-      );
-      pulse[i].material.color.set(color);
-    }
-    ledOn = true;
-    if (input > 70) color = "#ef9354";
-    sensorWaves.forEach((r, i) => {
-      const p = (current / 1800 + i * 0.33) % 1;
-      r.position.copy(sensor).y += 0.4 + p * 0.8;
-      r.scale.setScalar(1 + p * 2);
-      r.material.opacity = (1 - p) * 0.18;
-      r.visible = !reduced;
-    });
-    if (current - lastSound > 2800) {
-      audio.play(input > 70 ? "buzzer" : "sensor", input > 70 ? 0.7 : 0.3);
-      lastSound = current;
-    }
-  }
-  led(ledOn, color);
-  const key = hw.models.next.root.children[1];
-  key.position.y = 0.36 - (current - lastPress < 130 ? 0.055 : 0);
-  if (machine.mode !== "exploded")
-    hw.models.knob.root.rotation.set(0, (input / 100) * Math.PI * 1.7, 0);
-  if (current - lastScreen > 100) {
-    updateScreen();
-    lastScreen = current;
-  }
-  renderer.render(scene, camera);
-}
-const ray = new T.Raycaster(),
-  ndc = new T.Vector2(),
-  point = V(),
-  boardPlane = new T.Plane(V(0, 1, 0), -1),
-  floorPlane = new T.Plane(V(0, 1, 0), -0.23);
-let lastTap = 0;
-function cast(e) {
-  const r = $("world").getBoundingClientRect();
-  ndc.set(
-    ((e.clientX - r.left) / r.width) * 2 - 1,
-    (-(e.clientY - r.top) / r.height) * 2 + 1,
-  );
-  ray.setFromCamera(ndc, camera);
-}
-function nearest(e) {
-  cast(e);
-  if (!ray.ray.intersectPlane(boardPlane, point)) return null;
-  let h = null,
-    d = 0.2;
-  for (const x of holes) {
-    const n = Math.hypot(x.point.x - point.x, x.point.z - point.z);
-    if (n < d) {
-      d = n;
-      h = x;
-    }
-  }
-  return h;
-}
-$("world").addEventListener(
-  "pointerdown",
-  (e) => {
-    if (!ready) return;
-    audio.unlock();
-    touches.add(e.pointerId);
-    if (touches.size > 1) {
-      pointerMode = null;
-      controls.enabled = true;
-      director.stop();
-      return;
-    }
-    down = { x: e.clientX, y: e.clientY, t: now(), value: input };
-    if (machine.mode === "exploded") {
-      director.stop();
-      return;
-    }
-    cast(e);
-    const h = ray.intersectObjects(proxies, true)[0];
-    if (h?.object.userData.action === "lead") {
-      disconnect();
-      wire.held = true;
-      wire.hit.scale.setScalar(1);
-      drag = true;
-      pointerMode = "lead";
-      director.stop();
-      controls.enabled = false;
-      $("world").setPointerCapture(e.pointerId);
-      return;
-    }
-    if (h?.object.userData.action === "input") {
-      pointerMode = "input";
-      controls.enabled = false;
-      director.stop();
-      $("world").setPointerCapture(e.pointerId);
-      return;
-    }
-    const hole = nearest(e);
-    if (hole) {
-      pointerMode = "hole";
-      return;
-    }
-    if (h) {
-      const data = h.object.userData;
-      if (data.channel !== undefined) {
-        choose(data.channel);
-        pointerMode = "selected";
-        return;
-      }
-      pointerMode = data.action;
-      controls.enabled = data.action === "board";
-      return;
-    }
-    pointerMode = "floor";
-    director.stop();
-  },
-  { capture: true },
-);
-$("world").addEventListener(
-  "pointermove",
-  (e) => {
-    if (!ready || machine.mode === "exploded") return;
-    if (pointerMode === "input" && down) {
-      input = T.MathUtils.clamp(
-        Math.round(down.value + (e.clientX - down.x) * 0.75),
-        0,
-        100,
-      );
-      updateScreen();
-      return;
-    }
-    if (drag) {
-      const h = nearest(e);
-      hover.visible = !!h;
-      if (h) {
-        wire.end.copy(h.point).y += 0.28;
-        hover.position.copy(h.point).y += 0.03;
-      } else {
-        cast(e);
-        if (ray.ray.intersectPlane(floorPlane, point)) {
-          wire.end.copy(point);
-          wire.end.x = T.MathUtils.clamp(wire.end.x, -25, 21);
-          wire.end.z = T.MathUtils.clamp(wire.end.z, -15, 15);
-        }
-      }
-      wire.calm = 0;
-    }
-  },
-  { capture: true },
-);
-function release(e) {
-  if (!ready) return;
-  touches.delete(e.pointerId);
-  if (touches.size) {
-    pointerMode = null;
-    controls.enabled = true;
-    return;
-  }
-  const moved = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) : 0;
-  if (drag) {
-    wire.held = false;
-    drag = false;
-    const h = nearest(e);
-    if (h) connect(h);
-    else {
-      wire.end.y = 0.2;
-      machine.cancel();
-      updateScreen();
-    }
-    hover.visible = false;
-    shadow();
-  } else if (moved < 18 && machine.mode !== "exploded") {
-    if (pointerMode === "hole") {
-      const h = nearest(e);
-      if (h) connect(h);
-    } else if (pointerMode === "power") setPower(!power);
-    else if (pointerMode === "next") {
-      nextPage();
-    } else if (pointerMode === "oled") {
-      if (now() - down.t > 700) reader();
-      else director.oled(hw.models.oled.center);
-    } else if (pointerMode === "board") director.board();
-    else if (pointerMode === "floor") {
-      if (now() - lastTap < 330) director.overview();
-      lastTap = now();
-    }
-  }
-  pointerMode = null;
-  controls.enabled = true;
-}
-$("world").addEventListener("pointerup", release, { capture: true });
-$("world").addEventListener("pointercancel", () => {
-  touches.clear();
-  if (wire) wire.held = false;
-  drag = false;
-  if (controls) controls.enabled = true;
-  pointerMode = null;
-});
-window.addEventListener("keydown", (e) => {
-  if ($("reader").open) return;
-  if (e.key.toLowerCase() === "h") {
-    reader();
-    return;
-  }
-  if (!ready) return;
-  audio.unlock();
-  if (/^[1-8]$/.test(e.key)) {
-    phaseStage = -1;
-    choose(+e.key - 1);
-  } else if (e.key.toLowerCase() === "p") setPower(!power);
-  else if (e.key === "Enter" || e.key === "ArrowRight") nextPage();
-  else if (e.key.toLowerCase() === "o" || e.key === "Escape")
-    director.overview();
-  else if (e.key.toLowerCase() === "m") audio.mute();
-  else if (e.key === "Backspace") {
-    disconnect();
-    wire.end.copy(wire.rest);
-  }
-});
-window.addEventListener("resize", () => {
-  if (!renderer) return;
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  director.overview();
-});
-window.circuitWorld = {
-  state: () => ({
-    ready,
-    power,
-    selected,
-    page,
-    input,
-    mode: machine.mode,
-    remaining: machine.remaining(now()),
-    connected: !!wire?.terminal,
-    signalReady,
-    holes: holes.length,
-    modelCount: hw ? Object.keys(hw.models).length : 0,
-    failures,
-    audioEvents: audio.events.slice(-30),
-  }),
-  get hw() {
-    return hw;
-  },
-  get wire() {
-    return wire;
-  },
-  get holes() {
-    return holes;
-  },
-  get outputs() {
-    return outputs;
-  },
-  get director() {
-    return director;
-  },
-  get camera() {
-    return camera;
-  },
-  get pads() {
-    return pads;
-  },
-  choose,
-  connect,
-  disconnect,
-  setPower,
-  nextPage,
-  project(v) {
-    const p = v.clone().project(camera);
-    return {
-      x: ((p.x + 1) * innerWidth) / 2,
-      y: ((1 - p.y) * innerHeight) / 2,
-    };
-  },
-  advance(ms) {
-    clockOverride = (clockOverride ?? performance.now()) + ms;
-  },
-  pick(x, y) {
-    cast({ clientX: x, clientY: y });
-    return ray
-      .intersectObjects(proxies, true)
-      .slice(0, 4)
-      .map((h) => ({ distance: h.distance, data: h.object.userData }));
-  },
-  get oled() {
-    return oled;
-  },
-  get audio() {
-    return audio;
-  },
-};
-boot();
+boot().catch(e=>{console.error(e);$('loading').hidden=true;$('fallback').hidden=false})

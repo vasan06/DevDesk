@@ -17,5 +17,5 @@ assert.match(standalone, /<style>/);
 assert.doesNotMatch(standalone, /<script[^>]+src=/);
 assert.doesNotMatch(standalone, /<link rel="stylesheet"/);
 assert.match(standalone, /data:model\/gltf-binary;base64,/);
-assert.match(standalone, /data:audio\/mpeg;base64,/);
+assert.match(standalone,/createDynamicsCompressor/);
 console.log("portable build and standalone export checks passed");
