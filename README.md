@@ -1,4 +1,8 @@
-# DevDesk · Build 2
+# DevDesk · Build 3
+
+## Wiring changes
+
+All eight leads share a circuit check when plugging in or restoring power. A short on any lead takes priority. Cancelled drags preserve the existing connection. To unplug an occupied socket, select its own lead first.
 
 A Three.js electronics workbench for Keerthivasan R’s portfolio. The visitor tour, interactive lab and owner studio share the same models and pin layout. Power, pulses, measurements and overload effects are visual simulations. The gas module uses MQ-3 geometry. A real microphone can supply the waveform. Speech captions require separate consent and browser support.
 

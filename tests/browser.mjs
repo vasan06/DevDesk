@@ -43,6 +43,19 @@ try{
  await page.touchscreen.tap(...tap)
  assert.ok(await page.evaluate(()=>devdesk.wires[0].terminal))
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+ // Try to move a second lead onto the same contact with USB unplugged.
+ await click('power')
+ const original=await page.evaluate(()=>{
+   devdesk.choose(1,false)
+   const socket=devdesk.wires[0].terminal
+   devdesk.plug(1,socket)
+   return socket.id
+ })
+ await page.touchscreen.tap(...tap)
+ assert.deepEqual(await page.evaluate(()=>devdesk.wires.slice(0,2).map(w=>w.terminal?.id??null)),[original,null])
+ await click('power')
+ await page.evaluate(()=>{tick(500);tick(9500);tick(1500)})
+ assert.equal((await state()).active,0)
  assert.deepEqual(errors,[])
  console.log('Mouse drag, touch placement, display, reader, overload and reset passed')
 }finally{await browser.close()}
