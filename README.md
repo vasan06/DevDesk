@@ -1,4 +1,4 @@
-# DevDesk · Build 6
+# DevDesk · Build 7
 
 ## Surface finishes
 
@@ -38,3 +38,4 @@ Run `npm run standalone` after building. Open DevDesk_Circuit_World.html and app
 Three.js licensing is in licenses/three-MIT.txt.
 Use Home and End to jump to the first and last tour stops. The camera eases into each stop and respects reduced motion.
 The microphone scope reports digital RMS in dBFS and flags clipping. This reading is relative to digital full scale.
+During overload, switch off USB within five seconds to cancel the effects and audio. After the blast, the workbench resets automatically at ten seconds.

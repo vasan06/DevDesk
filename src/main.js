@@ -208,10 +208,13 @@ function fail(){
  alarm=now();step=-1;trip=null;selected=-1;active=-1;highlight();fx.start();ui();controls.enabled=false
 }
 function hazard(t){
- const age=t-alarm;fx.update(age)
+ const age=t-alarm
+ if(age>=10){reset();status('Circuit restored. Choose a lead.');return}
+ fx.update(age)
+ $('live').textContent=age<5?'⚠ FAULT • '+Math.ceil(5-age)+'s':'RESTORING • '+Math.ceil(10-age)+'s'
  const j=age<.82?0:age<1.85?1:age<2.48?2:age<4.22?3:age<5?4:5
  if(j===step)return;step=j
- status(['Overload   /   Fuse open','Resistor failure','Infrared spike detected','Flame alarm   /   Buzzer active','Critical fault','Circuit offline. Press Reset to rebuild.'][j])
+ status(['Overload   /   Fuse open','Resistor failure','Infrared spike detected','Flame alarm   /   Buzzer active','Critical fault','Circuit offline. Automatic recovery in five seconds.'][j])
  if(j<3)move(m[['fuse','resistor','flame'][j]].center,8,.52,.38)
  if(j===3)scope()
  if(j===4)wide(.73)
@@ -279,7 +282,13 @@ function events(){
  const on=(id,fn)=>$(id).onclick=()=>{if(alarm===null)fn()}
  $('skip').onclick=$('home').onclick=()=>{if(lab){reset();mode(false);focus(0)}else enter()}
  $('home').onclick=()=>{reset();mode(false);focus(0)}
- $('reset').onclick=reset;on('back',()=>advance(-1));on('next',()=>advance(1));on('power',toggle);on('board',board);on('scope',()=>{stopMic();active=-1;trip=null;scope();ui();status('Sonar   /   Simulated echo sweep')})
+ $('reset').onclick=reset;on('back',()=>advance(-1));on('next',()=>advance(1));$('power').onclick=()=>{
+   if(alarm!==null){
+     if(now()-alarm>=5)return
+     fx.reset();alarm=null;step=-1;controls.enabled=true;wide();renderer.shadowMap.needsUpdate=true
+   }
+   toggle()
+ };on('board',board);on('scope',()=>{stopMic();active=-1;trip=null;scope();ui();status('Sonar   /   Simulated echo sweep')})
  on('follow',()=>{follow=!follow;ui()});on('fault',()=>{if(power)fail();else status('Switch on power first.')})
  on('prev',()=>turn(-1));on('more',()=>turn(1))
  window.addEventListener('pointerdown',()=>fx.unlock(),{once:true,capture:true})
