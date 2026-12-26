@@ -1,4 +1,4 @@
-# DevDesk · Build 8
+# DevDesk · Build 9
 
 ## Surface finishes
 
@@ -14,7 +14,7 @@ A Three.js electronics workbench for Keerthivasan R’s portfolio. The visitor t
 
 Use Node 24, run `npm ci`, then `npm run dev`. Production uses `npm run build` and the `dist` directory. Keep the repository root as the working directory so Pages can find the functions directory. The web build loads separate GLB assets. Ultra rendering uses native device pixel ratio, antialiasing, environment lighting and a 4096 shadow map. Low-power devices may run slowly.
 
-Run `npm test`, `npm run build`, `npm run test:package`, `npm run test:browser`, `npm run test:review` and `npm run test:studio`. Browser checks use Chromium and controlled frames. API tests mock GitHub and session storage. Test OAuth separately after configuration.
+Run `npm test`, `npm run build`, `npm run test:package`, `npm run test:browser`, `npm run test:review` (includes the studio checks). Browser checks use Chromium and controlled frames. API tests mock GitHub and session storage. Test OAuth separately after configuration.
 
 ## Build a layout
 
@@ -40,3 +40,4 @@ Use Home and End to jump to the first and last tour stops. The camera eases into
 The microphone scope reports digital RMS in dBFS and flags clipping. This reading is relative to digital full scale.
 During overload, switch off USB within five seconds to cancel the effects and audio. After the blast, the workbench resets automatically at ten seconds.
 Use Portfolio to search every section by keyword. Clear the search to return to the selected section.
+The viewport tracks native pixel density after rotation. Hidden tabs pause rendering. Browser checks cover portrait and landscape and exercise the owner studio separately.

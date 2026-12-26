@@ -58,6 +58,7 @@ const stops=[
 ['flame','INPUT  /  INFRARED','Flame detector','The infrared receiver spots the simulated flare and triggers an alarm.',8],
 ['buzzer','OUTPUT  /  AUDIO','Buzzer','The buzzer sounds a warning before the circuit fails.',6],
 ['display','I²C  /  SDA • SCL','Sonar display','The sweep tracks simulated echoes. Connect About in the lab to reveal my ASCII portrait.',16]]
+const tourArticle=document.querySelector('article')
 function setup(){
  renderer=createRenderer(canvas)
  scene.background=new T.Color(0x071115);scene.environment=new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.08).texture;scene.environmentIntensity=.58
@@ -106,7 +107,7 @@ function focus(i,instant=false){
  document.body.classList.toggle("intro",!i);index=i;const [key,tag,title,desc,width]=stops[i]
  $('stage').textContent=tag;$('title').textContent=title;$('desc').textContent=desc;$('count').textContent=String(i+1).padStart(2,0)+' / '+stops.length
  $('back').disabled=!i;$('next').textContent=!i?'Start tour →':i===stops.length-1?'Enter lab →':'Next →';$('track').style.width=(i+1)/stops.length*100+'%'
- const article=document.querySelector('article')
+ const article=tourArticle
  article.getAnimations().forEach(a=>a.cancel())
  article.style.visibility=instant||reduced?'visible':'hidden'
  if(!i)wide(instant?0:.85)
@@ -401,14 +402,22 @@ function events(){
  canvas.addEventListener('pointerup',release)
  canvas.addEventListener('pointerleave',()=>{$('tip').hidden=true;hovered=null})
  canvas.addEventListener('pointercancel',()=>{if(drag){drag.held=false;drag.end.copy(drag.terminal?.point??drag.rest);canvas.style.cursor="grab";drag=null;controls.enabled=lab}down=null;$('tip').hidden=true})
- window.onresize=()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(!lab)focus(index,true);else if(trip||alarm!==null)return;else if(view==='scope')scope();else if(view==='board')board();else if(view==='pin'&&selected>=0)choose(selected);else wide()}
+ window.onresize=()=>{
+ if(innerWidth<1||innerHeight<1)return
+ const ratio=window.devicePixelRatio||1
+ if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
+ renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(!lab)focus(index,true);else if(trip||alarm!==null)return;else if(view==='scope')scope();else if(view==='board')board();else if(view==='pin'&&selected>=0)choose(selected);else wide()}
 }
 function render(){
+ if(document.hidden){
+   document.addEventListener('visibilitychange',()=>requestAnimationFrame(render),{once:true})
+   return
+ }
  const t=now(),dt=Math.min(.4,t-last);last=t
  for(const w of wires){if(w.held||w.calm<10||w.p.at(-1).distanceTo(w.end)>.49){for(let i=0;i<3;i++)w.step(hw.obstacles);w.draw()}}
  if(alarm!==null)hazard(t)
  fly(t);pulse(t,dt);controls.update()
- const article=document.querySelector('article')
+ const article=tourArticle
  if(!lab&&!flight&&article.style.visibility==='hidden'){
  article.style.visibility='visible'
  article.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:280})
