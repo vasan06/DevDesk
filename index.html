@@ -1,36 +1,6 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#cdd6cf" />
-    <title>Keerthivasan R · Circuit World</title>
-    <link rel="stylesheet" href="/src/style.css" />
-  </head>
-  <body>
-    <canvas
-      id="world"
-      tabindex="0"
-      aria-label="Interactive circuit portfolio. Touch a colored section socket, then a breadboard hole. The physical switch powers the bench and the OLED NEXT key pages through content."
-    ></canvas>
-    <div id="loader">
-      <span>DEVDESK</span>
-      <p id="load-text">Assembling the circuit world…</p>
-      <progress id="progress" value="0" max="11"></progress>
-    </div>
-    <div id="hint" aria-live="polite">
-      Flip the switch · choose a colored socket · patch a hole
-    </div>
-    <div id="live" aria-live="polite"></div>
-    <dialog id="reader">
-      <div id="reader-content"></div>
-      <button id="close-reader">Close</button>
-    </dialog>
-    <div id="fallback" hidden>
-      <h1>Keerthivasan R</h1>
-      <p>Open the readable portfolio while the 3D view is unavailable.</p>
-      <button id="fallback-reader">Read portfolio</button>
-    </div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
-</html>
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e4e8e1"><meta name="description" content="Keerthivasan R — software systems student. Explore an interactive electronics workbench to discover projects, experience and skills."><title>Keerthivasan R · DevDesk</title><link rel="stylesheet" href="/src/style.css"></head><body><canvas id="world" aria-label="Interactive electronics portfolio. Select a colored section lead, then a breadboard hole. Drag empty space to orbit and pinch to zoom." tabindex="0"></canvas><header><button id="home"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 5h13a11 11 0 1 1 0 22H3m0-15h12a4 4 0 0 1 0 8H3"/><circle cx="5" cy="12" r="2"/><circle cx="5" cy="20" r="2"/></svg>DevDesk</button><span id="owner">KEERTHIVASAN R</span><div></div><span id="live">USB • 5V</span><button id="reader">Portfolio</button><button id="skip">Open lab</button></header>
+<div id="loading">ASSEMBLING DEVDESK <span id="load-status"></span></div>
+<footer id="tour"><article><small id="stage"></small><h1 id="title"></h1><p id="desc"></p></article><nav><button id="back" aria-label="Previous">←</button><span id="count"></span><button id="next">Start tour →</button></nav><div id="track"></div></footer>
+<section id="lab" hidden><div id="tools"><button id="power">Power</button><button id="board">Pins</button><button id="scope">Sonar</button><button id="follow">Follow ✓</button><button id="fault">Overload</button><button id="reset">Reset</button></div>
+<div id="dock"><div id="pages" hidden><button id="prev">←</button><button id="read-current"></button><button id="more">→</button></div><div id="status" role="status"></div><div id="leads"></div></div></section>
+<div id="tip" hidden></div><dialog id="portfolio-reader"><div class="reader-head"><span>KEERTHIVASAN R / PORTFOLIO</span><button id="close-reader" aria-label="Close portfolio reader">×</button></div><div id="reader-tabs"></div><div id="reader-content"></div></dialog><div id="fallback" hidden><h1>Keerthivasan R</h1><p>The 3D view needs WebGL2. Your portfolio is still available below.</p><button id="fallback-read">Read portfolio</button></div><script type="module" src="/src/main.js"></script></body></html>
