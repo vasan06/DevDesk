@@ -2,7 +2,7 @@ import {createRoot} from 'react-dom/client'
 import {draft,initial,useStudio,type Project,type Draft} from './state'
 import Studio from './Studio'
 import {categories} from '../data.js'
-import {defaultLayout} from '../engine/layout.js'
+import Login from './Login'
 import './studio.css'
 
 const local=location.protocol==='file:'
@@ -17,18 +17,26 @@ function reload(hash:string){location.hash=hash;location.reload()}
 export async function start(){
  const holder=document.createElement('div');holder.id='studio';document.body.append(holder)
  root=createRoot(holder)
+ let session={owner:local,sha:'offline',canPublish:false}
+ if(admin&&!local){
+   let notice=''
+   try{
+     const response=await fetch('/api/session',{cache:'no-store'})
+     const data=await response.json()
+     if(response.ok)session=data
+     else notice=data.error
+   }catch{notice='Could not reach the admin server.'}
+   if(session.owner!==true){
+     document.getElementById('loading')!.hidden=true
+     root.render(<Login notice={notice}/>)
+     return false
+   }
+ }
  if(!local){
- const response=await fetch('/workbench.json',{cache:'no-cache'})
- if(response.ok&&response.headers.get('content-type')?.includes('application/json'))current=await response.json()
+   const response=await fetch('/workbench.json',{cache:'no-cache'})
+   if(response.ok&&response.headers.get('content-type')?.includes('application/json'))current=await response.json()
  }
  if(!admin){categories.splice(0,8,...structuredClone(current.categories) as typeof categories);return true}
- let session={owner:local,sha:'offline'}
- if(!local)try{session=await (await fetch('/api/session',{cache:'no-store'})).json()}catch{}
- if(session.owner!==true){
- document.getElementById('loading')!.hidden=true
- root.render(<main className="gate"><div><small>DEV DESK • OWNER ACCESS</small><h1>Workbench studio</h1><p>Sign in as vasan06 to edit the published portfolio.</p><a href="/api/login">Continue with GitHub →</a><a href="/">View portfolio</a></div></main>)
- return false
- }
  const saved=await draft()
  const original=structuredClone(current)
  const data:Draft=saved??{baseSha:session.sha,document:current,files:[]}
@@ -43,7 +51,7 @@ export async function start(){
  }else{
  editing=true;document.body.classList.add('editing')
  useStudio.setState({doc:current})
- root.render(<Studio original={original} data={data} local={local} sha={session.sha} preview={()=>reload('#preview')}/>)
+ root.render(<Studio original={original} data={data} local={local} canPublish={session.canPublish} sha={session.sha} preview={()=>reload('#preview')}/>)
  }
  return true
 }

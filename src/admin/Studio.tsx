@@ -5,8 +5,8 @@ import {defaultLayout,availableSignals,canPlace} from '../engine/layout.js'
 
 const parts={ultrasonic:'Ultrasonic',flame:'Flame detector',smoke:'Gas sensor',sound:'Microphone',buzzer:'Buzzer'}
 const name=(item:Module)=>parts[item.kind as keyof typeof parts]
-type Props={data:Draft,original:Project,local:boolean,sha:string,preview:()=>void}
-export default function Studio({data,original,local,sha,preview}:Props){
+type Props={data:Draft,original:Project,local:boolean,canPublish:boolean,sha:string,preview:()=>void}
+export default function Studio({data,original,local,canPublish,sha,preview}:Props){
  const {doc,edit,select,selected,undo,redo,back,forward}=useStudio()
  const [tab,setTab]=useState('Build'),[note,setNote]=useState('Drag a sensor on the mat to move it.'),[saved,setSaved]=useState('Draft'),[busy,setBusy]=useState(false),[url,setURL]=useState('')
  const item=doc.layout.find(x=>x.id===selected)??doc.layout[0]
@@ -94,14 +94,15 @@ export default function Studio({data,original,local,sha,preview}:Props){
  }}/></label>
  <ContentEditor categories={doc.categories} onChange={categories=>edit({...doc,categories})} upload={upload}/>
  </>:<>
- <small>{local?'LOCAL PREVIEW':'VASAN06 / DEVDESK'}</small>
+ <small>{local?'LOCAL PREVIEW':'OWNER / DEVDESK'}</small>
  <h2>Review changes</h2><p>{doc.layout.length} modules · {doc.categories.reduce((sum,c)=>sum+c.pages.length,0)} pages · {snapshot().files.length} attachments</p>
  <p>Drafts stay in this browser. Preview the circuit before opening a PR. Visitors see the new version after merge and deployment.</p>
- {local?<p>GitHub publishing is available in the hosted owner studio.</p>:<>
+ {!canPublish?<p>Drafts and previews are available. PR publishing is offline.</p>:<>
  {base.current!==sha&&<p>The main branch has changed. Keep a copy of your draft and reload the published version before editing.</p>}
  <button disabled={busy||base.current!==sha||!!url} className="primary" onClick={publish}>{busy?'Creating PR…':'Open GitHub PR'}</button>
  {url&&<a href={url} target="_blank" rel="noopener noreferrer">Review pull request ↗</a>}
- <button onClick={async()=>{await save();await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});location.assign('/')}}>Sign out</button></>}
+ </>}
+ {!local&&<button onClick={async()=>{await save();try{const res=await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!res.ok)throw Error();location.replace('/admin')}catch{setNote('Sign out failed. Try again.')}}}>Sign out</button>}
  <button onClick={()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot())],{type:'application/json'}));a.download='DevDesk-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}>Download draft</button>
  <button onClick={async()=>{if(confirm('Discard this local draft and reload the published version?')){await draft(null);location.reload()}}}>Discard draft</button>
  </>}
