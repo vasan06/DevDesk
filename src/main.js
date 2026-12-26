@@ -8,7 +8,7 @@ import {batch,readout,bench} from './detail.js';let annotate;
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {hardware,V} from './hardware.js';import {Wire} from './components/wire.js';import {box,cyl,mat,M,label,add} from './components/kit.js';import {categories} from './data.js';import contacts from './contact-map.json';import {rowStatus,canSnap} from './circuit-graph.js';
+import {hardware,V} from './hardware.js';import {Wire} from './components/wire.js';import {box,cyl,mat,M,label,add} from './components/kit.js';import {categories} from './data.js';import contacts from './contact-map.json';import {traceBoard,canSnap} from './circuit-graph.js';
 const $=id=>document.getElementById(id),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function reader(section=active>=0?active:0){const d=$('portfolio-reader');$('reader-tabs').replaceChildren();categories.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c.label;b.setAttribute('aria-pressed',String(i===section));b.onclick=()=>reader(i);$('reader-tabs').append(b)});$('reader-content').replaceChildren();const cat=categories[section];for(const p of cat.pages){const s=document.createElement('section'),h=document.createElement('h2'),sub=document.createElement('h3');h.textContent=p.heading;sub.textContent=p.sub;s.append(sub,h);for(const line of p.lines){const a=document.createElement('p');a.textContent=line;s.append(a)}for(const [text,url]of [...(p.links||[]),...(p.link?[['View project',p.link]]:[])]){const a=document.createElement('a');a.textContent=text+' ↗';if(!/^(https:\/\/|mailto:|tel:|\/media\/)/i.test(url))continue;a.href=resolveMedia(url);a.target='_blank';a.rel='noopener noreferrer';s.append(a)}$('reader-content').append(s)}if(!d.open)d.showModal()}
 $('reader').onclick=()=>reader();$('read-current').onclick=()=>reader();$('close-reader').onclick=()=>$('portfolio-reader').close();$('fallback-read').onclick=()=>reader();$('portfolio-reader').addEventListener('click',e=>{if(e.target===$('portfolio-reader'))$('portfolio-reader').close()});
@@ -151,10 +151,11 @@ function detach(w){if(w.terminal)occupied.delete(w.terminal.id);w.terminal=null;
 function plug(i,h){
  if(!canSnap(h,occupied,i)){status('Socket occupied. Pick a free hole in the highlighted strip.');return}
  const w=wires[i];detach(w);w.terminal=h;w.end.copy(h.point);occupied.set(h.id,i);highlight();ui()
- if(!power)return status('Connected with power off. Switch on to test.')
- if(h.group===outputs[i].group)send(i)
- else if(h.group.startsWith('rail:')||outputs.some(o=>o.group===h.group))fail()
- else status('Open circuit. Tap a glowing socket to move the plug.')
+ const route=traceBoard(wires,outputs,occupied,power,i)
+ if(route.kind==='off')return status('Connected with power off. Switch on to test.')
+ if(route.kind==='connected')return send(route.channel)
+ if(route.kind==='fault')return fail()
+ status('Open circuit. Tap a glowing socket to move the plug.')
 }
 function send(i){
  stopMic();
@@ -217,8 +218,9 @@ function toggle(){
  stopMic();
  power=!power;trip=null;active=-1;ui();status(power?'USB connected. Choose a lead.':'Power off. Patch a lead or restore power.')
  if(power){
- if(wires.some(w=>w.terminal&&(w.terminal.group.startsWith('rail:')||outputs.some((o,i)=>i!==w.key&&o.group===w.terminal.group))))return fail()
- const w=wires.find(w=>w.terminal?.group===outputs[w.key].group);if(w)send(w.key)
+ const route=traceBoard(wires,outputs,occupied,power)
+ if(route.kind==='fault')return fail()
+ if(route.kind==='connected')send(route.channel)
  }}
 function press(cap,d){cap.position.z=.255;setTimeout(()=>cap.position.z=.346,150);turn(d)}
 function turn(d){if(active<0){scope();return}const n=categories[active].pages.length;page=(page+d+n)%n;ui()}
@@ -290,6 +292,12 @@ function events(){
  if(!lab&&!pick)return
  if(!lab)enter(true)
  if(trip){follow=false;ui()}
+ if(pick?.terminal && selected>=0 && selected!==pick.key){
+   down=null
+   e.stopImmediatePropagation()
+   status('Socket occupied. Select its lead first to unplug it.')
+   return
+ }
  if(pick){
  drag=pick;choose(drag.key,false);flight=null;controls.enabled=false;e.stopImmediatePropagation();canvas.setPointerCapture(e.pointerId)
  canvas.style.cursor='grabbing'
@@ -311,7 +319,7 @@ function events(){
  if(!lab)return
  const h=targetHole(e)
  if(drag&&down&&Math.hypot(down.x-e.clientX,down.y-e.clientY)>4){
- if(!drag.held){detach(drag);drag.held=true;status('Release over the lit strip. Drop outside the board for a closer view.')}
+ if(!drag.held){drag.held=true;status('Release over the lit strip. Drop outside the board for a closer view.')}
  const p=ray.ray.intersectPlane(plane,V());if(p)drag.end.copy(h?h.point:p).y+=.15
  }
  $('tip').hidden=!h||selected<0
@@ -333,8 +341,8 @@ function events(){
  if(drag){
  const w=drag,drop=targetHole(e);drag=null;controls.enabled=true;canvas.style.cursor="grab"
  if(w.held){w.held=false;let h=drop
- if(h&&occupied.has(h.id)&&h.group===outputs[w.key].group)h=holes.find(c=>c.group===h.group&&!occupied.has(c.id))
- if(h&&!occupied.has(h.id))plug(w.key,h);else{w.end.copy(w.rest);choose(w.key)}}
+ if(h&&!canSnap(h,occupied,w.key)&&h.group===outputs[w.key].group)h=holes.find(c=>c.group===h.group&&!occupied.has(c.id))
+ if(canSnap(h,occupied,w.key))plug(w.key,h);else{w.end.copy(w.terminal?.point??w.rest);choose(w.key)}}
  else if(w.terminal){detach(w);status('Lead disconnected. Select a new socket.')}else choose(w.key)
  return}
  if(Math.hypot(dx,dy)>7||alarm!==null)return
@@ -345,14 +353,14 @@ function events(){
  if(hit(display.next))return press(display.next,1)
  if(hit(display.prev))return press(display.prev,-1)
  if(hit(m.toggle.root)||distance(e,m.toggle.center)<17)return toggle()
- if(h&&selected>=0){const owner=occupied.get(h.id);if(typeof owner==='number'){detach(wires[owner]);return status('Disconnected. Choose a free socket.')}return plug(selected,h)}
+ if(h&&selected>=0){const owner=occupied.get(h.id);if(owner===selected){detach(wires[owner]);return status('Disconnected. Choose a free socket.')}return plug(selected,h)}
  if(hit(display.root))return scope()
  if(hit(m.breadboard.root))return board()
  wide()
  }
  canvas.addEventListener('pointerup',release)
  canvas.addEventListener('pointerleave',()=>{$('tip').hidden=true;hovered=null})
- canvas.addEventListener('pointercancel',()=>{if(drag){drag.held=false;if(!drag.terminal)drag.end.copy(drag.rest);drag=null;controls.enabled=lab}down=null;$('tip').hidden=true})
+ canvas.addEventListener('pointercancel',()=>{if(drag){drag.held=false;drag.end.copy(drag.terminal?.point??drag.rest);canvas.style.cursor="grab";drag=null;controls.enabled=lab}down=null;$('tip').hidden=true})
  window.onresize=()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(!lab)focus(index,true);else if(view==='scope')scope();else if(view==='board')board();else if(view==='pin'&&selected>=0)choose(selected);else wide()}
 }
 function render(){
