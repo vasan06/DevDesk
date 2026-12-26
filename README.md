@@ -1,4 +1,4 @@
-# DevDesk · Build 9
+# DevDesk · Build 10
 
 ## Surface finishes
 
@@ -41,3 +41,7 @@ The microphone scope reports digital RMS in dBFS and flags clipping. This readin
 During overload, switch off USB within five seconds to cancel the effects and audio. After the blast, the workbench resets automatically at ten seconds.
 Use Portfolio to search every section by keyword. Clear the search to return to the selected section.
 The viewport tracks native pixel density after rotation. Hidden tabs pause rendering. Browser checks cover portrait and landscape and exercise the owner studio separately.
+
+## Deployment checks
+
+The package test verifies the generated workbench, Pages routing, response header rules and server file exclusions. After deployment run `node scripts/release-check.mjs https://YOUR-HOST` against the configured production origin. It performs read-only checks without cookies or credentials. Verify the owner flow separately with GitHub.
