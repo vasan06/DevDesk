@@ -208,13 +208,12 @@ async function validateFiles(files, used) {
     );
   }
 }
-async function publish(req, git) {
+async function publish(req, git, limit = 10 * 1024 * 1024) {
   check(
     req.headers.get("content-type")?.split(";")[0] === "application/json",
     "JSON required",
     415,
   );
-  const limit = 10 * 1024 * 1024;
   check(
     Number(req.headers.get("content-length")) <= limit,
     "Request too large",
@@ -318,7 +317,10 @@ export async function onRequest({ request: req, env }) {
           value +
           "; Path=/api; HttpOnly; SameSite=Strict; Max-Age=" +
           ttl
-        : cookie(name, value, ttl);
+        : cookie(name, value, ttl).replace(
+            "SameSite=Lax",
+            env.sessionCodec ? "SameSite=Strict" : "SameSite=Lax",
+          );
     const canPublish = !!env.DEV_DESK_TOKEN;
     const sessionKey = async (sid) => {
       const revision = local ? env.localVersion : env.ADMIN_PASSWORD;
@@ -346,9 +348,16 @@ export async function onRequest({ request: req, env }) {
       );
       const key =
         "attempts:" +
-        (local ? "dev" : req.headers.get("cf-connecting-ip") || "unknown");
-      const count = Number((await kv.get(key)) || 0);
-      check(count < 5, "Too many attempts. Try again in five minutes.", 429);
+        (local
+          ? "dev"
+          : env.clientIP || req.headers.get("cf-connecting-ip") || "unknown");
+      const count =
+        typeof kv.take === "function" ? 0 : Number((await kv.get(key)) || 0);
+      check(
+        typeof kv.take === "function" ? kv.take(key) : count < 5,
+        "Too many attempts. Try again in five minutes.",
+        429,
+      );
       const raw = await req.text();
       check(raw.length <= 4096, "Request too large", 413);
       let input;
@@ -367,20 +376,24 @@ export async function onRequest({ request: req, env }) {
         ? await env.verifyLocal(password)
         : await verifySecret(env.ADMIN_PASSWORD, password);
       if (!valid || !aliases.includes(user)) {
-        await kv.put(key, String(count + 1), { expirationTtl: 300 });
+        if (typeof kv.take !== "function")
+          await kv.put(key, String(count + 1), { expirationTtl: 300 });
         return json({ error: "Incorrect username, email or password." }, 401);
       }
       await kv.delete(key);
-      const sid = random();
-      await kv.put(await sessionKey(sid), "active", { expirationTtl: 3600 });
+      const sid = env.sessionCodec ? env.sessionCodec.issue() : random();
+      const ttl = env.sessionTtl || 3600;
+      if (!env.sessionCodec)
+        await kv.put(await sessionKey(sid), "active", { expirationTtl: ttl });
       const response = json({ owner: true });
-      response.headers.set("set-cookie", sessionHeader(sid, 3600));
+      response.headers.set("set-cookie", sessionHeader(sid, ttl));
       return response;
     }
     const sid = get(name);
-    const owner =
-      /^[a-f0-9]{64}$/.test(sid) &&
-      (await kv.get(await sessionKey(sid))) === "active";
+    const owner = env.sessionCodec
+      ? env.sessionCodec.verify(sid)
+      : /^[a-f0-9]{64}$/.test(sid) &&
+        (await kv.get(await sessionKey(sid))) === "active";
     if (route === "GET /api/session") {
       if (!owner) return json({ owner: false, sha: "" });
       let sha = "";
@@ -391,7 +404,7 @@ export async function onRequest({ request: req, env }) {
       return json({ owner: true, sha: sha || "", canPublish: !!sha });
     }
     if (route === "POST /api/logout") {
-      if (owner) await kv.delete(await sessionKey(sid));
+      if (owner && !env.sessionCodec) await kv.delete(await sessionKey(sid));
       const response = json({ owner: false });
       response.headers.append("set-cookie", sessionHeader("", 0));
       return response;
@@ -399,7 +412,7 @@ export async function onRequest({ request: req, env }) {
     if (route === "POST /api/publish") {
       check(owner, "Sign in as owner", 403);
       check(canPublish, "Publishing is not configured", 503);
-      return await publish(req, git);
+      return await publish(req, git, env.publishLimit);
     }
     return json({ error: "Unknown endpoint" }, 404);
   } catch (e) {

@@ -58,7 +58,9 @@ export default function Studio({data,original,local,canPublish,sha,preview}:Prop
  if(!confirm('Open a pull request to main with this layout, content and attachments? Files committed to GitHub may be public.'))return
  setBusy(true)
  try{
- const r=await fetch('/api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshot())})
+ const payload=JSON.stringify(snapshot())
+ if(new TextEncoder().encode(payload).length>4*1024*1024)throw Error('This draft exceeds the 4 MiB publishing limit. Export the draft or remove attachments before publishing.')
+ const r=await fetch('/api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:payload})
  const body=await r.json()
  if(!r.ok)throw Error(body.error||'Publish failed')
  setURL(body.url);setNote('Review and merge the PR on GitHub to publish.')
