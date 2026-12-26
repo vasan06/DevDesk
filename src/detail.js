@@ -1,3 +1,4 @@
+import {brushedSteel} from './engine/finishes.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {canvasTex} from './components/kit.js'
@@ -7,7 +8,7 @@ export function batch(root){
  root.traverse(o=>{
   const m=o.material
   if(!o.isMesh||o.children.length||!m?.isMeshStandardMaterial||m.map||m.transparent||m.normalMap||o.isSkinnedMesh||o.isInstancedMesh)return
-  const key=[m.color.getHex(),m.emissive.getHex(),m.metalness,m.roughness,m.side,m.vertexColors,!!o.geometry.index,Object.keys(o.geometry.attributes).sort()].join('/')
+  const key=[m.color.getHex(),m.emissive.getHex(),m.metalness,m.roughness,m.roughnessMap?.uuid,m.side,m.vertexColors,!!o.geometry.index,Object.keys(o.geometry.attributes).sort()].join('/')
   if(!sets.has(key))sets.set(key,[])
   sets.get(key).push(o)
  })
@@ -43,7 +44,7 @@ export function readout(scene){
  }
 }
 export function bench(scene,box,cyl,mat,label,M){
- const metal=mat(0xb4c0ca,.24,.85),rubber=mat(0x10161d,.68),red=mat(0xe72a1c,.52),navy=mat(0x24384c),lemon=mat(0xffbe18)
+ const metal=brushedSteel(),rubber=mat(0x10161d,.68),red=mat(0xe72a1c,.52),navy=mat(0x24384c),lemon=mat(0xffbe18)
  const tools=new T.Group();scene.add(tools);tools.position.y=-.34
  function place(x,z,a){
   const g=new T.Group();tools.add(g);g.position.set(x,0,z);g.rotation.y=a;return g

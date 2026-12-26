@@ -1,4 +1,8 @@
-# DevDesk · Build 3
+# DevDesk · Build 4
+
+## Surface finishes
+
+The breadboard uses isolated resin materials. Metal tools use directional roughness under the existing Ultra lights.
 
 ## Wiring changes
 

@@ -1,3 +1,4 @@
+import {finishBoard} from './engine/finishes.js'
 import {start,editing,current,resolveMedia} from './admin/start'
 import {installBuilder} from './engine/builder'
 import {applyLayout} from './engine/layout'
@@ -387,7 +388,7 @@ async function boot(){
  bundle.reserved.forEach(id=>occupied.set(id,'fixed'))
  for(const [key,o] of Object.entries(m))if(!['toggle','display'].includes(key))batch(o.root)
  batch(hw.extras);batch(bundle.group);annotate=readout(scene)
- m.breadboard.root.traverse(o=>{if(o.material?.color?.r>.65&&o.material.color.b>.6){o.material.color.multiplyScalar(.73);o.material.roughness=.8}})
+ finishBoard(m.breadboard.root)
  fx=fault(scene,m)
  for(let i=0;i<80;i++)wires.forEach(w=>w.step(hw.obstacles))
  wires.forEach(w=>w.draw());renderer.shadowMap.needsUpdate=true
