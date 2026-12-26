@@ -1,3 +1,4 @@
+import {levels} from './mic.js'
 import * as T from "three";
 import {add,box,cyl,mat,M,canvasTex,label,led} from "./components/kit.js";
 import {categories} from "./data.js";
@@ -101,6 +102,10 @@ export function panel(scene,portraitSource){
  let key='',start=0,last=-10;
  function audioTrace(mic){
    const wave=mic?.sample?.();
+   if(wave && mic.active){
+     const {db,clipping}=levels(wave)
+     text(clipping?"CLIP":db===null?"SILENT":db+" dBFS",1090,496,38,clipping?gold:mint)
+   }
    for(let i=0;i<=16;i++)stroke(48+i*84,121,48+i*84,421,'#10383f');
    for(let i=0;i<=6;i++)stroke(48,121+i*50,1392,121+i*50,'#16454b');
    g.beginPath();g.strokeStyle=mint;g.lineWidth=4;
