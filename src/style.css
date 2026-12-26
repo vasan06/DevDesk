@@ -14,3 +14,7 @@ dialog,#fallback,#loading{color:white;background:#07191b;padding:30px;inset:0}#l
 #live,header button{text-shadow:0 1px 3px #0004}#skip{text-shadow:none}
 #reader:after{content:"";display:inline-block;width:7px;height:7px;border-top:2px solid;border-right:2px solid;margin:0 2px 1px 7px}
 @media(max-width:680px){#reader:after{display:none}}
+#tools{flex-wrap:wrap}#status{pointer-events:none}#tip{z-index:4}#tour article{max-width:min(56vw,800px)}
+@media(max-width:680px){#tour article{max-width:92vw}#tools{padding:0 5px}#tools button{padding:10px 6px}}
+@media(max-height:510px){#tour article{max-width:59vw}#tour article p{font-size:12px}}
+#portfolio-search{margin-top:16px;padding:12px;border:1px solid #577579;background:#102b2c;color:white;border-radius:10px;font:inherit;width:min(100%,24rem)}#match-count{display:inline-block;margin:8px;color:var(--lime)}

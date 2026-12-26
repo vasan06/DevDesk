@@ -1,3 +1,4 @@
+import {searchPages} from './reader-search.js'
 import {flightFrame} from './engine/flight.js'
 import {finishBoard} from './engine/finishes.js'
 import {start,editing,current,resolveMedia} from './admin/start'
@@ -12,7 +13,28 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {hardware,V} from './hardware.js';import {Wire} from './components/wire.js';import {box,cyl,mat,M,label,add} from './components/kit.js';import {categories} from './data.js';import contacts from './contact-map.json';import {traceBoard,canSnap} from './circuit-graph.js';
 const $=id=>document.getElementById(id),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function reader(section=active>=0?active:0){const d=$('portfolio-reader');$('reader-tabs').replaceChildren();categories.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c.label;b.setAttribute('aria-pressed',String(i===section));b.onclick=()=>reader(i);$('reader-tabs').append(b)});$('reader-content').replaceChildren();const cat=categories[section];for(const p of cat.pages){const s=document.createElement('section'),h=document.createElement('h2'),sub=document.createElement('h3');h.textContent=p.heading;sub.textContent=p.sub;s.append(sub,h);for(const line of p.lines){const a=document.createElement('p');a.textContent=line;s.append(a)}for(const [text,url]of [...(p.links||[]),...(p.link?[['View project',p.link]]:[])]){const a=document.createElement('a');a.textContent=text+' ↗';if(!/^(https:\/\/|mailto:|tel:|\/media\/)/i.test(url))continue;a.href=resolveMedia(url);a.target='_blank';a.rel='noopener noreferrer';s.append(a)}$('reader-content').append(s)}if(!d.open)d.showModal()}
+function reader(section=active>=0?active:0){const d=$('portfolio-reader');$('reader-tabs').replaceChildren();categories.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c.label;b.setAttribute('aria-pressed',String(i===section));b.onclick=()=>reader(i);$('reader-tabs').append(b)});$('reader-content').replaceChildren();const cat=categories[section]
+ let search=$('portfolio-search')
+ if(!search){
+   search=document.createElement('input')
+   search.id='portfolio-search'
+   search.type='search'
+   search.placeholder='Search all sections'
+   search.setAttribute('aria-label',search.placeholder)
+   $('reader-tabs').before(search)
+   const count=document.createElement('output')
+   count.id='match-count'
+   search.after(count)
+ }
+ search.value=''
+ search.oninput=()=>{
+   const query=search.value.trim()
+   const pages=query?searchPages(categories,query):cat.pages
+   $('match-count').textContent=query?pages.length+' matches':''
+   $('reader-content').replaceChildren()
+   for(const p of pages){const s=document.createElement('section'),h=document.createElement('h2'),sub=document.createElement('h3');h.textContent=p.heading;sub.textContent=p.sub;s.append(sub,h);for(const line of p.lines){const a=document.createElement('p');a.textContent=line;s.append(a)}for(const [text,url]of [...(p.links||[]),...(p.link?[['View project',p.link]]:[])]){const a=document.createElement('a');a.textContent=text+' ↗';if(!/^(https:\/\/|mailto:|tel:|\/media\/)/i.test(url))continue;a.href=resolveMedia(url);a.target='_blank';a.rel='noopener noreferrer';s.append(a)}$('reader-content').append(s)}}
+ search.oninput()
+ if(!d.open)d.showModal()}
 $('reader').onclick=()=>reader();$('read-current').onclick=()=>reader();$('close-reader').onclick=()=>$('portfolio-reader').close();$('fallback-read').onclick=()=>reader();$('portfolio-reader').addEventListener('click',e=>{if(e.target===$('portfolio-reader'))$('portfolio-reader').close()});
 import {panel} from './panel.js'
 import {loom} from './loom.js'
