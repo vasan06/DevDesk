@@ -123,8 +123,9 @@ export async function hardware(scene, screenTexture, onLoad) {
       });
     onLoad(++completed, 12, key);
   }
-  for (let i = 0; i < specs.length; i += 2)
-    await Promise.all(specs.slice(i, i + 2).map(place));
+  let next=0;
+  const worker=async()=>{while(next<specs.length)await place(specs[next++]);};
+  await Promise.all([worker(),worker()]);
   const toggle = draft("metal-toggle");
   toggle.position.set(-23, 0.15, 3.5);
   toggle.scale.setScalar(1.05);
