@@ -70,3 +70,14 @@ export function microphone(onChange=()=>{}){
  window.addEventListener('pagehide',stop);
  return mic;
 }
+
+// The analyser supplies digital samples, not calibrated sound pressure.
+export function levels(wave) {
+ let peak=0, energy=0
+ for (const sample of wave) {
+  peak=Math.max(peak,Math.abs(sample))
+  energy+=sample*sample
+ }
+ const rms=Math.sqrt(energy/Math.max(1,wave.length))
+ return {clipping:peak>=.999, db:rms===0?null:Math.round(20*Math.log10(rms))}
+}
