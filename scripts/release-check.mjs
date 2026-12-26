@@ -21,16 +21,21 @@ if(host){
   const session=await get('/api/session')
   assert.match(session.headers.get('cache-control')??'',/no-store/i)
   assert.deepEqual(await session.json(),{owner:false,sha:''})
+  const denied=await fetch(new URL('/api/publish',url),{method:'POST',headers:{origin:url.origin,'content-type':'application/json'},body:'{}'})
+  assert.equal(denied.status,403)
   console.log('Public workbench, admin route and signed-out session passed')
 }else{
   const read=name=>fs.readFileSync('dist/'+name,'utf8')
   checkWorld(JSON.parse(read('workbench.json')))
-  assert.deepEqual(JSON.parse(read('_routes.json')).include,['/api/*'])
-  assert.match(read('_redirects'),/^\/admin\s+\/index\.html\s+200$/m)
-  assert.match(read('_headers'),/X-Frame-Options: DENY/i)
+  const config=JSON.parse(fs.readFileSync('vercel.json','utf8'))
+  assert.equal(config.framework,'vite')
+  assert.equal(config.outputDirectory,'dist')
+  assert.ok(config.rewrites.some(r=>r.source==='/admin' && r.destination==='/index.html'))
+  assert.ok(config.headers.some(h=>h.headers.some(v=>v.key==='X-Frame-Options'&&v.value==='DENY')))
+  assert.ok(fs.existsSync('api/[action].js'))
   for(const name of fs.readdirSync('dist',{recursive:true})){
     assert.doesNotMatch(name,/(^|[\\/])(\.env(\.|$)|\.dev\.vars|functions[\\/]|.*\.pem$)/i)
-    if(/\.(js|html)$/.test(name))assert.doesNotMatch(read(name),/ADMIN_PASSWORD|DEV_DESK_TOKEN/)
+    if(/\.(js|html)$/.test(name))assert.doesNotMatch(read(name),/ADMIN_PASSWORD|ADMIN_SESSION_SECRET|DEV_DESK_TOKEN/)
   }
   console.log('Deployment routes, headers, layout and server file exclusions passed')
 }
