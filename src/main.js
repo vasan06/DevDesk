@@ -1,3 +1,4 @@
+import {flightFrame} from './engine/flight.js'
 import {finishBoard} from './engine/finishes.js'
 import {start,editing,current,resolveMedia} from './admin/start'
 import {installBuilder} from './engine/builder'
@@ -68,8 +69,15 @@ function move(p,width,tilt=.22,seconds=.86,offset=0){
  flight={start:now(),length:reduced?0:seconds,from:camera.position.clone(),to:end,a:controls.target.clone(),b:target}
  if(!seconds||reduced)fly(now())
 }
-function fly(t){if(!flight)return;const f=flight,u=f.length?Math.min(1,Math.max(0,(t-f.start)/f.length)):1,k=u*u*(3-2*u)
- camera.position.lerpVectors(f.from,f.to,k);if(!lab)camera.position.y+=Math.sin(Math.PI*k)*Math.min(10,f.a.distanceTo(f.b)*.42);controls.target.lerpVectors(f.a,f.b,k);if(u===1)flight=null}
+function fly(t){
+ if(!flight)return
+ const {start,length,from,to,a,b}=flight
+ const frame=flightFrame(t-start,length,a.distanceTo(b),!lab)
+ camera.position.lerpVectors(from,to,frame.progress)
+ camera.position.y+=frame.lift
+ controls.target.lerpVectors(a,b,frame.progress)
+ if(frame.done)flight=null
+}
 function wide(s=.85){view='wide';move(V(0,.65,0),58,.36,s,lab?.018:.015)}
 function scope(){view='scope';move(display.center,Math.max(15.6,12.5*camera.aspect),.57,.8,.036)}
 function focus(i,instant=false){
@@ -279,7 +287,7 @@ function events(){
  canvas.addEventListener('wheel',e=>{if(!lab&&Math.abs(e.deltaY)>2&&!flight&&now()-lastScroll>.84){lastScroll=now();advance(Math.sign(e.deltaY))}},{passive:true})
  window.addEventListener('keydown',e=>{
  if($('portfolio-reader').open||alarm!==null)return
- if(!lab){if(['ArrowRight','ArrowDown'].includes(e.key))advance(1);if(['ArrowLeft','ArrowUp'].includes(e.key))advance(-1);return}
+ if(!lab){if(e.key==='Home')return focus(0);if(e.key==='End')return focus(stops.length-1);if(['ArrowRight','ArrowDown'].includes(e.key))advance(1);if(['ArrowLeft','ArrowUp'].includes(e.key))advance(-1);return}
  if(/^[1-8]$/.test(e.key))choose(+e.key-1)
  if(e.key==='Enter'&&selected>=0&&document.activeElement.tagName!=='BUTTON')plug(selected,holes.find(h=>h.group===outputs[selected].group&&!occupied.has(h.id)))
  if(e.key==='Escape'){selected=-1;trip=null;highlight();wide();ui()}
@@ -362,7 +370,7 @@ function events(){
  canvas.addEventListener('pointerup',release)
  canvas.addEventListener('pointerleave',()=>{$('tip').hidden=true;hovered=null})
  canvas.addEventListener('pointercancel',()=>{if(drag){drag.held=false;drag.end.copy(drag.terminal?.point??drag.rest);canvas.style.cursor="grab";drag=null;controls.enabled=lab}down=null;$('tip').hidden=true})
- window.onresize=()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(!lab)focus(index,true);else if(view==='scope')scope();else if(view==='board')board();else if(view==='pin'&&selected>=0)choose(selected);else wide()}
+ window.onresize=()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(!lab)focus(index,true);else if(trip||alarm!==null)return;else if(view==='scope')scope();else if(view==='board')board();else if(view==='pin'&&selected>=0)choose(selected);else wide()}
 }
 function render(){
  const t=now(),dt=Math.min(.4,t-last);last=t
