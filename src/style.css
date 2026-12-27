@@ -40,3 +40,4 @@ dialog,#fallback,#loading{color:white;background:#07191b;padding:30px;inset:0}#l
 #reader-content p:before{content:"";position:absolute;left:0;top:.65em;width:5px;height:5px;background:var(--channel,#a6efad)}
 #reader-content a{border-radius:4px;background:#163d34;font-size:12px;padding:10px 12px}
 @media(max-width:480px){#reader-tabs button{flex:1 0 28%;padding:8px;font-size:12px}#portfolio-search{width:100%}.profile-identity{padding:18px 0}#portfolio-reader{max-height:96dvh}}
+@media(max-width:680px){#tools button{min-height:40px;min-width:42px}#leads button{min-height:42px}#dock{padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}#reader,#skip{min-height:44px} }

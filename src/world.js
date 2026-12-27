@@ -76,7 +76,6 @@ export async function loadHardware(scene, texture, progress) {
     ["ultrasonic", "hc_sr04_hd.glb", 4.4, -1, -8.2, 0.4],
     ["flame", "flame_sensor_hd.glb", 4.3, 4.5, -0.8, 0.4],
     ["sound", "sound_sensor_hd.glb", 4.3, 11, -0.8, 0.4],
-    ["smoke", "smoke-sensor.glb", 2.8, 17, -0.8, 0.4],
     ["buzzer", "buzzer_module_hd.glb", 2.2, 17, 5, 0.4],
     ["power", "power_supply_hd.glb", 4.4, -18.8, -7, 0.4],
     ["fuse", "fuse_hd.glb", 2.8, -18.7, -1, 0.5],
@@ -282,7 +281,7 @@ export async function loadHardware(scene, texture, progress) {
     );
   const trunk = [V(-8.5, 1.3, -9), V(-8.5, 0.3, -11.4), V(18, 0.3, -11.4)];
   harness.push(line(scene, trunk, 0x3f766c, 0.07));
-  for (const key of ["ultrasonic", "flame", "sound", "smoke"]) {
+  for (const key of ["ultrasonic", "flame", "sound"]) {
     const m = models[key],
       p = V(m.bounds.max.x - 0.3, m.bounds.min.y + 0.18, m.center.z);
     harness.push(

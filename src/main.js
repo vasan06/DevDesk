@@ -1,3 +1,4 @@
+import {partNames} from '../shared/catalog.js'
 import {speckle} from './engine/grain.js'
 import {searchPages} from './reader-search.js'
 import {flightFrame} from './engine/flight.js'
@@ -395,7 +396,7 @@ function events(){
  const h=targetHole(e)
  if(hit(m.sound.root))return listen()
  const part=hw.layout.find(v=>hit(m[v.id].root))
- if(part&&power){stopMic();selected=-1;highlight();trip=null;active=part.section;page=0;scope();ui();status(categories[active].label+' • '+part.kind+' / D'+part.signal);return}
+ if(part&&power){stopMic();selected=-1;highlight();trip=null;active=part.section;page=0;scope();ui();status(categories[active].label+' • '+(partNames[part.kind]||part.kind)+' / D'+part.signal);return}
  if(hit(display.next))return press(display.next,1)
  if(hit(display.prev))return press(display.prev,-1)
  if(hit(m.toggle.root)||distance(e,m.toggle.center)<17)return toggle()

@@ -47,3 +47,6 @@ body.editing{background:#071617;--rail:354px}
 #studio .gate button{width:100%;min-height:46px;font-size:16px}
 #studio .gate form a{background:transparent;color:#d8ecea;border:0;padding:0}
 #studio .gate p{color:#ffc7a8;line-height:1.5}
+.publish-path{padding:0 0 0 23px;margin:0;display:grid;gap:10px;color:#abc3bc;line-height:1.5;font-size:13px}.publish-path strong{color:#dfffc5}
+@media(max-width:790px){.inspector{top:calc(54px + min(44dvh, 42vh));bottom:env(safe-area-inset-bottom,0px)}.editing canvas{height:min(44dvh,42vh)}.fields :is(input,select,textarea){font-size:16px;min-height:44px}.tabs button{min-height:40px}.note{max-height:80px;overflow:auto}}
+@media(max-height:500px) and (orientation:landscape){.editing canvas{width:58vw;height:calc(100dvh - 54px)}.inspector{top:54px;width:42vw;bottom:0}}
