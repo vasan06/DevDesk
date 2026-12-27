@@ -14,7 +14,7 @@ export default function Studio({data,original,local,canPublish,sha,preview}:Prop
  const files=useRef(data.files)
  const base=useRef(data.baseSha)
  function snapshot(){
- const content=JSON.stringify(doc.categories)
+ const content=JSON.stringify([doc.categories,doc.profilePhoto])
  return {document:doc,baseSha:base.current,files:files.current.filter(f=>content.includes('/media/'+f.name))}
  }
  async function save(){try{await draft(snapshot());setSaved('Saved locally');return true}catch{setSaved('Save failed');setNote('Browser storage unavailable. Free space or enable storage.');return false}}
@@ -88,6 +88,8 @@ export default function Studio({data,original,local,canPublish,sha,preview}:Prop
  <button className="primary" disabled={doc.layout.length>=8} onClick={add}>+ Place module</button>
  <button onClick={()=>{edit({...doc,layout:defaultLayout()});select('ultrasonic')}}>Reset layout</button>
  </>:tab==='Content'?<>
+ <label>Profile photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{const f=e.target.files?.[0];if(!f)return;try{if(!["image/png","image/jpeg","image/webp"].includes(f.type))throw Error("Choose a supported image.");edit({...doc,profilePhoto:await upload(f)});setNote("Profile photo saved to draft.")}catch(err){setNote(err instanceof Error?err.message:"Upload failed")}}}/></label>
+ {doc.profilePhoto&&<button onClick={()=>edit({...doc,profilePhoto:undefined})}>Remove profile photo</button>}
  <label>ASCII portrait<input type="file" accept=".txt" onChange={async e=>{const file=e.target.files?.[0];if(!file)return
  if(file.size>100000)return setNote('Portrait too large. Use a text file under 100 KB.')
  const portrait=(await file.text()).replace(/\r/g,'')

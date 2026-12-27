@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import {categories} from '../data.js'
 import {defaultLayout} from '../engine/layout.js'
 export type Module={id:string,kind:string,x:number,z:number,angle:number,section:number,signal?:number}
-export type Project={categories:PortfolioCategory[],layout:Module[],portrait?:string}
+export type Project={categories:PortfolioCategory[],layout:Module[],portrait?:string,profilePhoto?:string}
 export type FileRecord={name:string,data:string}
 export type Draft={document:Project,baseSha:string,files:FileRecord[]}
 export function initial():Project{return structuredClone({categories,layout:defaultLayout()})}

@@ -14,7 +14,11 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {hardware,V} from './hardware.js';import {Wire} from './components/wire.js';import {box,cyl,mat,M,label,add} from './components/kit.js';import {categories} from './data.js';import contacts from './contact-map.json';import {traceBoard,canSnap} from './circuit-graph.js';
 const $=id=>document.getElementById(id),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function reader(section=active>=0?active:0){const d=$('portfolio-reader');$('reader-tabs').replaceChildren();categories.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c.label;b.setAttribute('aria-pressed',String(i===section));b.onclick=()=>reader(i);$('reader-tabs').append(b)});$('reader-content').replaceChildren();const cat=categories[section]
+function reader(section=active>=0?active:0){const d=$('portfolio-reader');
+ const photo=$('profile-photo');photo.src=resolveMedia(current.profilePhoto||'https://avatars.githubusercontent.com/u/169540789?v=4');photo.onerror=()=>{photo.hidden=true;$('profile-initials').hidden=false};photo.onload=()=>{photo.hidden=false;$('profile-initials').hidden=true};
+ $('profile-name').textContent=categories[0]?.pages[0]?.heading||'Keerthivasan R';
+ $('profile-role').textContent=categories[0]?.pages[0]?.sub||'Software Systems';
+$('reader-tabs').replaceChildren();categories.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c.label;b.setAttribute('aria-pressed',String(i===section));b.onclick=()=>reader(i);$('reader-tabs').append(b)});$('reader-content').replaceChildren();const cat=categories[section]
  let search=$('portfolio-search')
  if(!search){
    search=document.createElement('input')
@@ -33,7 +37,7 @@ function reader(section=active>=0?active:0){const d=$('portfolio-reader');$('rea
    const pages=query?searchPages(categories,query):cat.pages
    $('match-count').textContent=query?pages.length+' matches':''
    $('reader-content').replaceChildren()
-   for(const p of pages){const s=document.createElement('section'),h=document.createElement('h2'),sub=document.createElement('h3');h.textContent=p.heading;sub.textContent=p.sub;s.append(sub,h);for(const line of p.lines){const a=document.createElement('p');a.textContent=line;s.append(a)}for(const [text,url]of [...(p.links||[]),...(p.link?[['View project',p.link]]:[])]){const a=document.createElement('a');a.textContent=text+' ↗';if(!/^(https:\/\/|mailto:|tel:|\/media\/)/i.test(url))continue;a.href=resolveMedia(url);a.target='_blank';a.rel='noopener noreferrer';s.append(a)}$('reader-content').append(s)}}
+   for(const p of pages){const s=document.createElement('section'),h=document.createElement('h2'),sub=document.createElement('h3');h.textContent=p.heading;sub.textContent=p.sub;s.style.setProperty('--channel',cat.color);s.append(sub,h);for(const line of p.lines){const a=document.createElement('p');a.textContent=line;s.append(a)}for(const [text,url]of [...(p.links||[]),...(p.link?[['View project',p.link]]:[])]){const a=document.createElement('a');a.textContent=text+' ↗';if(!/^(https:\/\/|mailto:|tel:|\/media\/)/i.test(url))continue;a.href=resolveMedia(url);a.target='_blank';a.rel='noopener noreferrer';s.append(a)}$('reader-content').append(s)}}
  search.oninput()
  if(!d.open)d.showModal()}
 $('reader').onclick=()=>reader();$('read-current').onclick=()=>reader();$('close-reader').onclick=()=>$('portfolio-reader').close();$('fallback-read').onclick=()=>reader();$('portfolio-reader').addEventListener('click',e=>{if(e.target===$('portfolio-reader'))$('portfolio-reader').close()});
