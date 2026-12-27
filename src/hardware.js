@@ -1,6 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { box, cyl, mat, M, label, add, canvasTex } from "./components/kit.js";
+import {catalogModel} from "./components/catalog-model.js";
 import { draft } from "./drafts.js";
 import { assetMap } from "./asset-map.js";
 import contacts from "./contact-map.json";
@@ -20,7 +21,7 @@ export async function hardware(scene, screenTexture, onLoad) {
     ["ultrasonic", "hc_sr04_hd.glb", 4.8, -1.5, -8.8, 0.46],
     ["flame", "flame_sensor_hd.glb", 4.7, 4.7, -10.5, 0.46],
     ["sound", "sound_sensor_hd.glb", 4.7, 11, -10.5, 0.46],
-    ["smoke", "smoke-sensor.glb", 3.2, 17.5, -10.5, 0.46],
+    ["smoke", null, 3.2, 17.5, -10.5, 0.46],
     ["buzzer", "buzzer_module_hd.glb", 2.6, 21, -5.8, 0.46],
     ["fuse", "fuse_hd.glb", 3.2, -20.4, -1.6, 0.55],
     ["resistor", "resistor_hd.glb", 1.7, 2.3, 5, 0.4],
@@ -31,7 +32,8 @@ export async function hardware(scene, screenTexture, onLoad) {
     const [key, file, width, x, z, bottom] = s;
     let model;
     try {
-      model=(await loader.loadAsync(assetMap[file])).scene;
+      model=file?(await loader.loadAsync(assetMap[file])).scene:catalogModel({id:"dht22",label:"DHT22",shape:"vent",width:3.2,depth:5.2,color:0x305c66},{adapter:false});
+      if(!file){for(let j of [0,1,3])box(model,.09,.3,.09,M.gold,(j-1.5)*.25,.63,2.08);}
     } catch (e) {
       throw new Error("Could not load " + file + ": " + e.message);
     }

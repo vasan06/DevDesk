@@ -23,7 +23,7 @@ export function batch(root){
 export function readout(scene){
  const tex=canvasTex(768,280,()=>{}),g=tex.image.getContext('2d'),tag=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,transparent:true,depthWrite:false}))
  tag.renderOrder=20;scene.add(tag)
- const data=['','USB-B   5.0 V','16 MHz','SW1   CLOSED','F1   INTACT','830 SOCKETS','R1   SERIES','LED   STANDBY','D8  /  D9','A1  /  D3','A2  /  D4','A0  /  D2','D5   IDLE']
+ const data=['','USB-B   5.0 V','16 MHz','SW1   CLOSED','F1   INTACT','830 SOCKETS','R1   SERIES','LED   STANDBY','D8  /  D9','A1  /  D3','DHT22  /  D4','A0  /  D2','D5   IDLE']
  let prev=-1,start=0,last=-1
  return (i,t,camera,p,reduced)=>{
  if(i!==prev){prev=i;start=t}

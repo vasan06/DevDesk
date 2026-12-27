@@ -59,7 +59,7 @@ const stops=[
 ['led','OUTPUT  /  LIGHT','Status LED','A successful connection lights this indicator in the colour of your wire.',4],
 ['ultrasonic','TRIG  /  ECHO','Ultrasonic range','One transducer sends a pulse. The other listens for the echo to measure distance.',8],
 ['sound','INPUT  /  AUDIO','Microphone','Tap the microphone to see your voice as a waveform on the display.',8],
-['smoke','INPUT  /  GAS','Gas sensor','The sensing element changes resistance as the air around it changes.',7],
+['smoke','INPUT  /  ENVIRONMENT','DHT22 sensor','Temperature and humidity are measured by an environmental sensor. This workbench simulates its output.',7],
 ['flame','INPUT  /  INFRARED','Flame detector','The infrared receiver spots the simulated flare and triggers an alarm.',8],
 ['buzzer','OUTPUT  /  AUDIO','Buzzer','The buzzer sounds a warning before the circuit fails.',6],
 ['display','I²C  /  SDA • SCL','Sonar display','The sweep tracks simulated echoes. Connect About in the lab to reveal my ASCII portrait.',16]]

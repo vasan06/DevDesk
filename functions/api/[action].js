@@ -1,3 +1,4 @@
+import {partNames} from "../../shared/catalog.js";
 import {
   canPlace,
   availableSignals,
@@ -127,7 +128,7 @@ function validate(doc) {
     );
     ids.add(m.id);
     check(
-      ["flame", "smoke", "sound", "ultrasonic", "buzzer"].includes(m.kind) &&
+      Object.hasOwn(partNames,m.kind) &&
         [m.x, m.z].every((n) => Number.isFinite(n) && Math.abs(n) <= 50) &&
         Number.isFinite(m.angle) &&
         Math.abs(m.angle) <= 360,
