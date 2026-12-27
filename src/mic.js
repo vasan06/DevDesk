@@ -1,8 +1,12 @@
 // Capture begins only on explicit request. The analyser never feeds speakers.
 export function microphone(onChange=()=>{}){
  let epoch=0,stream,ctx,analyser,recognizer;
- const samples=new Float32Array(1024);
- const mic={active:false,pending:false,captioning:false,message:'Microphone off',transcript:'',start,stop,captions,sample(){
+ const samples=new Float32Array(2048), spectrum=new Float32Array(samples.length/2);
+ const mic={active:false,pending:false,captioning:false,message:'Microphone off',transcript:'',start,stop,captions,frequency(){
+   if(!mic.active||!analyser||!ctx)return null;
+   analyser.getFloatFrequencyData(spectrum);
+   return dominantFrequency(spectrum,ctx.sampleRate,samples.length);
+ },sample(){
    if(mic.active&&analyser)analyser.getFloatTimeDomainData(samples);
    else samples.fill(0);
    return samples;
@@ -80,4 +84,19 @@ export function levels(wave) {
  }
  const rms=Math.sqrt(energy/Math.max(1,wave.length))
  return {clipping:peak>=.999, db:rms===0?null:Math.round(20*Math.log10(rms))}
+}
+
+// Dominant spectral peak (not a calibrated pitch or ultrasonic echo reading).
+export function dominantFrequency(spectrum, sampleRate, fftSize) {
+ if(!Number.isFinite(sampleRate)||fftSize<2)return null;
+ const step=sampleRate/fftSize;
+ let best=-1;
+ for(let i=Math.max(1,Math.ceil(50/step));i<Math.min(spectrum.length-1,Math.floor(20000/step));i++){
+   if(Number.isFinite(spectrum[i])&&spectrum[i]>-75&&(best<0||spectrum[i]>spectrum[best]))best=i;
+ }
+ if(best<0)return null;
+ const [a,b,c]=[spectrum[best-1],spectrum[best],spectrum[best+1]];
+ const d=a-2*b+c;
+ const correction=Number.isFinite(d)&&d!==0?Math.max(-.5,Math.min(.5,.5*(a-c)/d)):0;
+ return Math.round((best+correction)*step);
 }

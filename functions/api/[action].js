@@ -1,3 +1,4 @@
+import {partNames} from "../../shared/catalog.js";
 import {
   canPlace,
   availableSignals,
@@ -73,7 +74,7 @@ function validate(doc) {
     return /^mailto:[^?@]+@[^?@]+$/i.test(s) || /^tel:\+?[\d()-]+$/i.test(s);
   }
   check(
-    keys(doc, ["categories", "layout", "portrait"]) &&
+    keys(doc, ["categories", "layout", "portrait", "profilePhoto"]) &&
       array(doc.categories, 8) &&
       doc.categories.length === 8 &&
       array(doc.layout, 64),
@@ -85,6 +86,7 @@ function validate(doc) {
         /^[\x20-\x7e\r\n]*$/.test(doc.portrait)),
     "Invalid ASCII portrait",
   );
+  check(doc.profilePhoto === undefined || (typeof doc.profilePhoto === "string" && /^\/media\/[a-f0-9]{12,64}\.(png|jpe?g|webp)$/.test(doc.profilePhoto) && link(doc.profilePhoto)), "Invalid profile photo");
   for (const c of doc.categories) {
     check(
       keys(c, ["label", "code", "color", "pages"]) &&
@@ -126,7 +128,7 @@ function validate(doc) {
     );
     ids.add(m.id);
     check(
-      ["flame", "smoke", "sound", "ultrasonic", "buzzer"].includes(m.kind) &&
+      typeof m.kind === "string" && Object.hasOwn(partNames,m.kind) &&
         [m.x, m.z].every((n) => Number.isFinite(n) && Math.abs(n) <= 50) &&
         Number.isFinite(m.angle) &&
         Math.abs(m.angle) <= 360,

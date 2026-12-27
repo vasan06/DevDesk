@@ -1,14 +1,16 @@
+import {catalog} from "./catalog.js";
 // The coordinate system matches the measured GLB centres. Dimensions include
 // the silkscreen legend on the rear edge and space for the pin connectors.
-export const stock = {
+const baseStock = {
   ultrasonic: [-1.5, -8.8, 0, 8, 4.8, 2.7, 2.05],
   flame: [4.7, -10.5, 2, 2, 4.7, 1.64, 0.85],
   sound: [11, -10.5, 1, 3, 4.7, 1.64, 0.85],
-  smoke: [17.5, -10.5, 3, 4, 3.2, 3.9, 3.12],
+  smoke: [17.5, -10.5, 3, 4, 3.2, 2.6, 2.6],
   buzzer: [21, -5.8, 4, 5, 2.6, 2.12, 1.45],
 };
+export const stock = Object.freeze({...baseStock,...Object.fromEntries(Object.values(catalog).map(p=>[p.id,[0,0,0,undefined,p.width,p.depth/2,p.depth/2]]))});
 export function defaultLayout() {
-  return Object.entries(stock).map(([kind, [x, z, section, signal]]) => ({
+  return Object.entries(baseStock).map(([kind, [x, z, section, signal]]) => ({
     id: kind,
     kind,
     x,

@@ -1,0 +1,24 @@
+name: Production smoke check
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: Deployed HTTPS origin
+        required: true
+        default: https://devdesk-gilt.vercel.app
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify public deployment matches this main revision
+        env:
+          DEPLOY_ORIGIN: ${{ inputs.origin }}
+        run: node scripts/release-check.mjs "$DEPLOY_ORIGIN" public/workbench.json

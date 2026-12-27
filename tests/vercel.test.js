@@ -97,3 +97,16 @@ test("Vercel owner gate works without Redis and denies public writes", async () 
     /Max-Age=0/,
   );
 });
+
+test("deployment metadata permits only exact HTTPS aliases and origin-bound cookies", async () => {
+  const env = {...settings, SITE_ORIGIN: 'https://devdesk.example/', VERCEL_URL: 'deploy.vercel.app', VERCEL_PROJECT_PRODUCTION_URL:'portfolio.example', VERCEL_BRANCH_URL:'branch.vercel.app'};
+  const req = (host, route='session', body, origin=host, cookie='') => handle(new Request(host+'/api/'+route, {method: body?'POST':'GET',body:body?JSON.stringify(body):undefined,headers:{origin,cookie,'content-type':'application/json','x-forwarded-host':'portfolio.example'}}),env);
+  for (const host of ['https://devdesk.example','https://deploy.vercel.app','https://portfolio.example','https://branch.vercel.app']) assert.equal((await req(host)).status,200);
+  for (const host of ['https://evil.vercel.app','http://portfolio.example','https://portfolio.example.evil.test']) assert.equal((await req(host)).status,403);
+  const creds={identifier:'owner',password:settings.ADMIN_PASSWORD};
+  assert.equal((await req('https://deploy.vercel.app','login',creds,'https://evil.example')).status,403);
+  const login=await req('https://deploy.vercel.app','login',creds);
+  assert.equal(login.status,200);
+  const cookie=login.headers.get('set-cookie').split(';')[0];
+  assert.equal((await (await req('https://portfolio.example','session',undefined,undefined,cookie)).json()).owner,false);
+});

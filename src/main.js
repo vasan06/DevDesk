@@ -1,3 +1,4 @@
+import {partNames} from '../shared/catalog.js'
 import {speckle} from './engine/grain.js'
 import {searchPages} from './reader-search.js'
 import {flightFrame} from './engine/flight.js'
@@ -7,14 +8,18 @@ import {installBuilder} from './engine/builder'
 import {applyLayout} from './engine/layout'
 import {createRenderer,ULTRA} from './engine/ultra.ts'
 import {microphone} from './mic.js'
-let mic,hovered,grabbed=false
+let mic,hovered,grabbed=false,sonarAudio=false
 import {batch,readout,bench} from './detail.js';let annotate;
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {hardware,V} from './hardware.js';import {Wire} from './components/wire.js';import {box,cyl,mat,M,label,add} from './components/kit.js';import {categories} from './data.js';import contacts from './contact-map.json';import {traceBoard,canSnap} from './circuit-graph.js';
 const $=id=>document.getElementById(id),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function reader(section=active>=0?active:0){const d=$('portfolio-reader');$('reader-tabs').replaceChildren();categories.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c.label;b.setAttribute('aria-pressed',String(i===section));b.onclick=()=>reader(i);$('reader-tabs').append(b)});$('reader-content').replaceChildren();const cat=categories[section]
+function reader(section=active>=0?active:0){const d=$('portfolio-reader');
+ const photo=$('profile-photo');photo.src=resolveMedia(current.profilePhoto||'https://avatars.githubusercontent.com/u/169540789?v=4');photo.onerror=()=>{photo.hidden=true;$('profile-initials').hidden=false};photo.onload=()=>{photo.hidden=false;$('profile-initials').hidden=true};
+ $('profile-name').textContent=categories[0]?.pages[0]?.heading||'Keerthivasan R';
+ $('profile-role').textContent=categories[0]?.pages[0]?.sub||'Software Systems';
+$('reader-tabs').replaceChildren();categories.forEach((c,i)=>{const b=document.createElement('button');b.textContent=c.label;b.setAttribute('aria-pressed',String(i===section));b.onclick=()=>reader(i);$('reader-tabs').append(b)});$('reader-content').replaceChildren();const cat=categories[section]
  let search=$('portfolio-search')
  if(!search){
    search=document.createElement('input')
@@ -33,7 +38,7 @@ function reader(section=active>=0?active:0){const d=$('portfolio-reader');$('rea
    const pages=query?searchPages(categories,query):cat.pages
    $('match-count').textContent=query?pages.length+' matches':''
    $('reader-content').replaceChildren()
-   for(const p of pages){const s=document.createElement('section'),h=document.createElement('h2'),sub=document.createElement('h3');h.textContent=p.heading;sub.textContent=p.sub;s.append(sub,h);for(const line of p.lines){const a=document.createElement('p');a.textContent=line;s.append(a)}for(const [text,url]of [...(p.links||[]),...(p.link?[['View project',p.link]]:[])]){const a=document.createElement('a');a.textContent=text+' ↗';if(!/^(https:\/\/|mailto:|tel:|\/media\/)/i.test(url))continue;a.href=resolveMedia(url);a.target='_blank';a.rel='noopener noreferrer';s.append(a)}$('reader-content').append(s)}}
+   for(const p of pages){const s=document.createElement('section'),h=document.createElement('h2'),sub=document.createElement('h3');h.textContent=p.heading;sub.textContent=p.sub;s.style.setProperty('--channel',cat.color);s.append(sub,h);for(const line of p.lines){const a=document.createElement('p');a.textContent=line;s.append(a)}for(const [text,url]of [...(p.links||[]),...(p.link?[['View project',p.link]]:[])]){const a=document.createElement('a');a.textContent=text+' ↗';if(!/^(https:\/\/|mailto:|tel:|\/media\/)/i.test(url))continue;a.href=resolveMedia(url);a.target='_blank';a.rel='noopener noreferrer';s.append(a)}$('reader-content').append(s)}}
  search.oninput()
  if(!d.open)d.showModal()}
 $('reader').onclick=()=>reader();$('read-current').onclick=()=>reader();$('close-reader').onclick=()=>$('portfolio-reader').close();$('fallback-read').onclick=()=>reader();$('portfolio-reader').addEventListener('click',e=>{if(e.target===$('portfolio-reader'))$('portfolio-reader').close()});
@@ -55,7 +60,7 @@ const stops=[
 ['led','OUTPUT  /  LIGHT','Status LED','A successful connection lights this indicator in the colour of your wire.',4],
 ['ultrasonic','TRIG  /  ECHO','Ultrasonic range','One transducer sends a pulse. The other listens for the echo to measure distance.',8],
 ['sound','INPUT  /  AUDIO','Microphone','Tap the microphone to see your voice as a waveform on the display.',8],
-['smoke','INPUT  /  GAS','Gas sensor','The sensing element changes resistance as the air around it changes.',7],
+['smoke','INPUT  /  ENVIRONMENT','DHT22 sensor','Temperature and humidity are measured by an environmental sensor. This workbench simulates its output.',7],
 ['flame','INPUT  /  INFRARED','Flame detector','The infrared receiver spots the simulated flare and triggers an alarm.',8],
 ['buzzer','OUTPUT  /  AUDIO','Buzzer','The buzzer sounds a warning before the circuit fails.',6],
 ['display','I²C  /  SDA • SCL','Sonar display','The sweep tracks simulated echoes. Connect About in the lab to reveal my ASCII portrait.',16]]
@@ -102,7 +107,7 @@ function fly(t){
  controls.target.lerpVectors(a,b,frame.progress)
  if(frame.done)flight=null
 }
-function wide(s=.85){view='wide';move(V(0,.65,0),58,.36,s,lab?.018:.015)}
+function wide(s=.85){view='wide';move(V(0,.65,-1),camera.aspect<.85?54:56,.53,s,lab?.018:.015)}
 function scope(){view='scope';move(display.center,Math.max(15.6,12.5*camera.aspect),.57,.8,.036)}
 function focus(i,instant=false){
  document.body.classList.toggle("intro",!i);index=i;const [key,tag,title,desc,width]=stops[i]
@@ -135,7 +140,7 @@ function listen(){
  if(!lab)enter(true)
  if(!power)return status('Turn on power to use the microphone.')
  if(mic.active||mic.pending){stopMic();return status('Microphone off.')}
- active=selected=-1;trip=null;highlight();scope();ui();mic.start()
+ sonarAudio=false;active=selected=-1;trip=null;highlight();scope();ui();mic.start()
 }
 function ui(){
  $('live').textContent=alarm!==null?'⚠ FAULT':power?'● USB 5V':'○ OFF'
@@ -312,7 +317,7 @@ function events(){
      fx.reset();alarm=null;step=-1;controls.enabled=true;wide();renderer.shadowMap.needsUpdate=true
    }
    toggle()
- };on('board',board);on('scope',()=>{stopMic();active=-1;trip=null;scope();ui();status('Sonar   /   Simulated echo sweep')})
+ };on('board',board);on('scope',()=>{sonarAudio=true;active=-1;trip=null;scope();ui();status('Sonar / simulated echo • Mic frequency when enabled')})
  on('follow',()=>{follow=!follow;ui()});on('fault',()=>{if(power)fail();else status('Switch on power first.')})
  on('prev',()=>turn(-1));on('more',()=>turn(1))
  window.addEventListener('pointerdown',()=>fx.unlock(),{once:true,capture:true})
@@ -391,7 +396,7 @@ function events(){
  const h=targetHole(e)
  if(hit(m.sound.root))return listen()
  const part=hw.layout.find(v=>hit(m[v.id].root))
- if(part&&power){stopMic();selected=-1;highlight();trip=null;active=part.section;page=0;scope();ui();status(categories[active].label+' • '+part.kind+' / D'+part.signal);return}
+ if(part&&power){stopMic();selected=-1;highlight();trip=null;active=part.section;page=0;scope();ui();status(categories[active].label+' • '+(partNames[part.kind]||part.kind)+' / D'+part.signal);return}
  if(hit(display.next))return press(display.next,1)
  if(hit(display.prev))return press(display.prev,-1)
  if(hit(m.toggle.root)||distance(e,m.toggle.center)<17)return toggle()
@@ -427,7 +432,7 @@ function render(){
  annotate(lab||flight?0:index,t,camera,m[stops[index][0]]?.center,reduced)
  markerMat.opacity=.84+.16*Math.sin(t*7)
  display.screen.visible=power
- if(power)display.update(t,mic?.active||mic?.pending?-2:active,page,alarm!==null&&t-alarm>=2.4?'FLAME DETECTED':'',mic)
+ if(power)display.update(t,(mic?.active||mic?.pending)&&!sonarAudio?-2:active,page,alarm!==null&&t-alarm>=2.4?'FLAME DETECTED':'',mic)
  m.toggle.lever.rotation.z=T.MathUtils.damp(m.toggle.lever.rotation.z,power?-.42:.42,17,dt)
  indicator.mesh.visible=active>=0&&power&&alarm===null;indicator.set(indicator.mesh.visible?2:0,active>=0?categories[active].color:0)
  renderer.render(scene,camera);requestAnimationFrame(render)
@@ -447,6 +452,6 @@ async function boot(){
   applyLayout(hw,layout);bundle=loom(scene,hw,outputs);batch(bundle.group);renderer.shadowMap.needsUpdate=true
  }})
  }else{events();focus(0,true);ui()}render();$('loading').hidden=true
- window.devdesk={camera,models:m,wires,outputs,holes,choose,plug,focus,project(p){const q=p.clone().project(camera);return [(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2]},state:()=>({active,selected,power,alarm,step,index,page,lab,mic:mic?.active,draws:renderer.info.render.calls})}
+ window.devdesk={camera,models:m,wires,outputs,holes,choose,plug,focus,connections:()=>Object.entries(bundle.ports).map(([id,p])=>({id,signal:p.signal,targets:p.targets.filter(Boolean).length,virtualAdapter:!!p.virtualAdapter})),project(p){const q=p.clone().project(camera);return [(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2]},state:()=>({active,selected,power,alarm,step,index,page,lab,mic:mic?.active,draws:renderer.info.render.calls})}
 }
 boot().catch(e=>{console.error(e);$('loading').hidden=true;$('fallback').hidden=false})

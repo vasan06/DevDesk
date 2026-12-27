@@ -175,3 +175,20 @@ test("Validated uploads and workbench are committed together, only on a new bran
   assert.match(calls[4].body.ref, /^refs\/heads\/workbench\//);
   assert.equal(calls[4].body.ref, "refs/heads/" + calls[5].body.head);
 });
+
+test("catalogue component and image profile are persisted with a single workbench PR", async(t)=>{
+ const {api,calls}=setup(t)
+ const data=project()
+ data.document.layout.push({id:'esp32-test',kind:'esp32',x:8,z:12,angle:0,section:5,signal:11})
+ const image=Buffer.from([0xff,0xd8,0xff,0xe0,0x00,0x00])
+ const name=createHash('sha256').update(image).digest('hex')+'.jpg'
+ data.document.profilePhoto='/media/'+name
+ data.files=[{name,data:image.toString('base64')}]
+ const res=await api('publish',data)
+ assert.equal(res.status,200,JSON.stringify(await res.json()))
+ const tree=calls.find(c=>c.path==='/git/trees').body.tree
+ assert.ok(tree.some(x=>x.path==='public/media/'+name))
+ assert.equal(JSON.parse(tree.find(x=>x.path==='public/workbench.json').content).document,undefined)
+ assert.equal(JSON.parse(tree.find(x=>x.path==='public/workbench.json').content).profilePhoto,data.document.profilePhoto)
+ assert.equal(calls.find(c=>c.path==='/pulls').body.base,'main')
+})

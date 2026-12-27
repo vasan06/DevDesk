@@ -37,10 +37,6 @@
       "source": "User-supplied GLB; optimized working copy",
       "bytes": 46268
     },
-    "smoke-sensor.glb": {
-      "source": "Earlier project MQ-3 visual; smoke-sensor stand-in",
-      "bytes": 168576
-    },
     "sound_sensor_hd.glb": {
       "source": "User-supplied GLB; optimized working copy",
       "bytes": 439360
@@ -50,7 +46,9 @@
     "oled": "Procedural exposed PCB, glass display and integrated Next key",
     "rgb": "Supplied LED lens with four replacement lead visuals",
     "toggle": "Previously accepted procedural toggle",
-    "knob": "Procedural rotary input control"
+    "knob": "Procedural rotary input control",
+    "dht22": "Procedural temperature/humidity sensor replacing legacy gas module",
+    "catalog": "Procedural component form factors with isolated visual adapter"
   },
   "scope": "Visual interaction model; the overload sequence is a stylized game effect, not an electrical safety simulation."
 }

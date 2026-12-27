@@ -1,5 +1,7 @@
 import { Group, Vector3, Box3, MathUtils } from "three";
 
+import {catalog} from '../../shared/catalog.js'
+import {catalogModel} from '../components/catalog-model.js'
 import {stock,defaultLayout,availableSignals} from '../../shared/placement.js'
 export {defaultLayout,availableSignals,canPlace} from '../../shared/placement.js'
 // Register one pivot per module so dragging works before, during and after batching.
@@ -26,6 +28,11 @@ function pivots(hw) {
     .filter(([f]) => !originals.has(f.key));
   return { scene, originals, structures };
 }
+function createTemplate(kind,originals){
+ const root=catalogModel(catalog[kind]);
+ const local=new Box3().setFromObject(root);
+ const source={model:{root,scale:1},local};originals.set(kind,source);return source;
+}
 export function applyLayout(hw, layout = defaultLayout()) {
   const { scene, originals, structures } = (hw.pivots ??= pivots(hw));
   const ids = new Set(layout.map((v) => v.id));
@@ -40,7 +47,7 @@ export function applyLayout(hw, layout = defaultLayout()) {
   hw.layout = layout.map((item) => ({ ...item }));
   for (const item of hw.layout) {
     const { kind, id, x, z, angle = 0 } = item,
-      source = originals.get(kind);
+      source = originals.get(kind) ?? (Object.hasOwn(catalog,kind) ? createTemplate(kind,originals) : undefined);
     if (
       !source ||
       typeof id !== "string" ||

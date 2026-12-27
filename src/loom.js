@@ -1,4 +1,6 @@
 import * as T from "three";
+import {catalog} from "../shared/catalog.js";
+import {adapterPins} from "./components/catalog-model.js";
 import { defaultLayout } from "./engine/layout.js";
 import { V } from "./hardware.js";
 import { M, mat, box, add, label } from "./components/kit.js";
@@ -128,7 +130,7 @@ export function loom(scene, hw, outputs = []) {
     ["ultrasonic", -1.5, 0.91, -7.34, 0.271, "z", digital(8), digital(9)],
     ["flame", 7.02, 0.85, -10.5, 0.224, "x", analog(0), digital(2)],
     ["sound", 13.32, 0.81, -10.5, 0.231, "x", analog(1), digital(3)],
-    ["smoke", 17.5, 2.17, -7.87, 0.461, "y", analog(2), digital(4)],
+    ["smoke", 17.5, 0.83, -8.42, 0.25, "y", digital(4), null],
     ["buzzer", 20.155, 1.41, -6.19, 0.217, "y", digital(5), digital(6)],
   ];
   const stock = defaultLayout(),
@@ -139,6 +141,14 @@ export function loom(scene, hw, outputs = []) {
     const { kind: key, id } = item,
       i = stock.findIndex((v) => v.kind === key),
       home = stock[i];
+    if(i<0){
+      const part=catalog[key],column=[27,28,29,31,32,33,35,36,37,39,40,41,43,44,45,47][cloneIndex++];
+      const pins=adapterPins(part,item),targets=[pin(1,column),digital(item.signal),pin(0,column)];
+      const paths=pins.map((p,j)=>lead(p,targets[j],[red,green,black][j],[V(p.x,3.1+j*.25,p.z),V(p.x,3.1+j*.25,-3.2),V(targets[j].x,3.1+j*.25,targets[j].z)]));
+      ports[id]={pins,targets,signal:item.signal,column,virtualAdapter:true};
+      routes[id]=finish([...bus,...rev(paths[0]),shift(m[id].center,0,.67),...paths[1]]);
+      continue;
+    }
     const [, x, y, z, pitch, axis, sig, aux] = sensors[i],
       angle = T.MathUtils.degToRad(item.angle ?? 0);
     const copy = id !== key,
@@ -149,7 +159,7 @@ export function loom(scene, hw, outputs = []) {
         ]
       : 30 + i * 4;
     const signal = item.signal ?? home.signal,
-      hasAnalog = ["smoke", "flame", "sound"].includes(key);
+      hasAnalog = ["flame", "sound"].includes(key);
     const pins = Array.from({ length: 4 }, (_, j) => {
       const p =
         axis === "x" || key === "buzzer"
@@ -174,7 +184,7 @@ export function loom(scene, hw, outputs = []) {
         : digital(sharedTrigger ? triggerPin : signal),
       hasAnalog || sharedTrigger
         ? digital(signal)
-        : copy && key === "buzzer"
+        : (copy && key === "buzzer") || key === "smoke"
           ? null
           : aux,
       pin(0, column),

@@ -65,7 +65,7 @@ export function panel(scene,portraitSource){
    g.fillStyle=color;g.font='bold '+size+'px monospace';g.fillText(s,x,y,max)
  };
  const stroke=(x,y,u,v,c,w=2)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()};
- function sonar(t){
+ function sonar(t,mic){
    const sweep=(t*1.52)%tau;
    g.save();g.translate(375,413);
    const radial=g.createRadialGradient(0,0,4,0,0,302);
@@ -97,8 +97,10 @@ export function panel(scene,portraitSource){
      const a=i-12-5*Math.sin(t),h=7+88*Math.exp(-a*a/13)+42*Math.exp(-((a-29)**2)/25)+12*Math.sin(i+t*5)**2;
      stroke(780+i*10,662,780+i*10,662-h,Math.abs(a)<4?gold:blue,6)
    }
-   text('SIMULATED RETURN',778,720,32,'#9dc3d2');
+   const freq=mic?.frequency?.();
+   text(mic?.active?(freq===null?'MIC: NO CLEAR PEAK':'MIC: '+freq+' Hz'):'SIMULATED RETURN · MIC OFF',778,720,32,'#9dc3d2');
  }
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let key='',start=0,last=-10;
  function audioTrace(mic){
    const wave=mic?.sample?.();
@@ -114,7 +116,8 @@ export function panel(scene,portraitSource){
      g.lineTo(48+1344*i/(wave.length-1),y);
    }
    g.stroke();
-   text(mic?.message||'Microphone off',48,496,41,gold);
+   const freq=mic?.frequency?.();
+   text(mic?.active?(freq==null?'Mic · no clear peak':'Mic · '+freq+' Hz'):mic?.message||'Microphone off',48,496,41,gold);
    const lines=[];
    for(const word of (mic?.transcript||'').split(/\s+/)){
      if(!lines.length||lines.at(-1).length+word.length>=42)lines.push(word);
@@ -149,14 +152,14 @@ export function panel(scene,portraitSource){
      text('SYSTEM ALERT',57,335,86,red);text(String(alert),55,498,113,white);
      stroke(60,625,1380,625,red,16);
    }else if(mode===-2)audioTrace(mic);
-   else if(!cat)sonar(t);
+   else if(!cat)sonar(t,mic);
    else{
      const p=cat.pages[page]||cat.pages[0],x=mode===0?719:57;
      if(mode===0){
        photo??=portrait(portraitSource);
-       const h=Math.min(1,elapsed*1.2+.02);
+       const h=reduced?1:Math.min(1,elapsed*1.2+.02);
        g.drawImage(photo,0,0,photo.width,h*photo.height,24,104,651,615*h);
-       if(h===1)rain(t);
+       if(h===1&&!reduced){rain(t);const scan=(t*115)%615;g.fillStyle="#b4ffcd22";g.fillRect(24,104+scan,651,16);stroke(24,104+scan,675,104+scan,"#7affbd",2);}
        if(h<1)stroke(24,104+615*h,675,104+615*h,mint,5);
      }
      text(p.heading,x,209,mode===0?77:81,white);

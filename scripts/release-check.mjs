@@ -16,7 +16,11 @@ if(host){
     assert.equal(response.status,200,path)
     return response
   }
-  checkWorld(await (await get('/workbench.json')).json())
+  const world=await (await get('/workbench.json')).json()
+  checkWorld(world)
+  const expected=process.argv[3]
+  if(expected){assert.deepEqual(world,JSON.parse(fs.readFileSync(expected,'utf8')),'Deployed document does not match the expected Git revision');console.log('Deployed workbench matches '+expected)}
+  if(world.profilePhoto){assert.match(world.profilePhoto,/^\/media\/[a-f0-9]+\.(png|jpe?g|webp)$/);const photo=await get(world.profilePhoto);assert.match(photo.headers.get('content-type')??'',/^image\//)}
   assert.match(await (await get('/admin')).text(),/id="world"/)
   const session=await get('/api/session')
   assert.match(session.headers.get('cache-control')??'',/no-store/i)
@@ -26,7 +30,9 @@ if(host){
   console.log('Public workbench, admin route and signed-out session passed')
 }else{
   const read=name=>fs.readFileSync('dist/'+name,'utf8')
-  checkWorld(JSON.parse(read('workbench.json')))
+  const world=JSON.parse(read('workbench.json'))
+  checkWorld(world)
+  assert.deepEqual(world,JSON.parse(fs.readFileSync('public/workbench.json','utf8')),'Packaged workbench matches repository content')
   const config=JSON.parse(fs.readFileSync('vercel.json','utf8'))
   assert.equal(config.framework,'vite')
   assert.equal(config.outputDirectory,'dist')
