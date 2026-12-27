@@ -19,3 +19,11 @@ test('late microphone permission releases the track after cancellation',async t=
  assert.ok(stopped)
  assert.equal(mic.active,false)
 })
+
+import {dominantFrequency} from '../src/mic.js'
+test('spectral frequency distinguishes silence and a clear audio peak',()=>{
+ const spectrum=new Float32Array(1024).fill(-100)
+ assert.equal(dominantFrequency(spectrum,48000,2048),null)
+ spectrum[19]=-12;spectrum[18]=-30;spectrum[20]=-27
+ assert.ok(Math.abs(dominantFrequency(spectrum,48000,2048)-445)<15)
+})

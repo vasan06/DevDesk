@@ -7,7 +7,7 @@ import {installBuilder} from './engine/builder'
 import {applyLayout} from './engine/layout'
 import {createRenderer,ULTRA} from './engine/ultra.ts'
 import {microphone} from './mic.js'
-let mic,hovered,grabbed=false
+let mic,hovered,grabbed=false,sonarAudio=false
 import {batch,readout,bench} from './detail.js';let annotate;
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -106,7 +106,7 @@ function fly(t){
  controls.target.lerpVectors(a,b,frame.progress)
  if(frame.done)flight=null
 }
-function wide(s=.85){view='wide';move(V(0,.65,0),58,.36,s,lab?.018:.015)}
+function wide(s=.85){view='wide';move(V(0,.65,-1),camera.aspect<.85?54:56,.53,s,lab?.018:.015)}
 function scope(){view='scope';move(display.center,Math.max(15.6,12.5*camera.aspect),.57,.8,.036)}
 function focus(i,instant=false){
  document.body.classList.toggle("intro",!i);index=i;const [key,tag,title,desc,width]=stops[i]
@@ -139,7 +139,7 @@ function listen(){
  if(!lab)enter(true)
  if(!power)return status('Turn on power to use the microphone.')
  if(mic.active||mic.pending){stopMic();return status('Microphone off.')}
- active=selected=-1;trip=null;highlight();scope();ui();mic.start()
+ sonarAudio=false;active=selected=-1;trip=null;highlight();scope();ui();mic.start()
 }
 function ui(){
  $('live').textContent=alarm!==null?'⚠ FAULT':power?'● USB 5V':'○ OFF'
@@ -316,7 +316,7 @@ function events(){
      fx.reset();alarm=null;step=-1;controls.enabled=true;wide();renderer.shadowMap.needsUpdate=true
    }
    toggle()
- };on('board',board);on('scope',()=>{stopMic();active=-1;trip=null;scope();ui();status('Sonar   /   Simulated echo sweep')})
+ };on('board',board);on('scope',()=>{sonarAudio=true;active=-1;trip=null;scope();ui();status('Sonar / simulated echo • Mic frequency when enabled')})
  on('follow',()=>{follow=!follow;ui()});on('fault',()=>{if(power)fail();else status('Switch on power first.')})
  on('prev',()=>turn(-1));on('more',()=>turn(1))
  window.addEventListener('pointerdown',()=>fx.unlock(),{once:true,capture:true})
@@ -431,7 +431,7 @@ function render(){
  annotate(lab||flight?0:index,t,camera,m[stops[index][0]]?.center,reduced)
  markerMat.opacity=.84+.16*Math.sin(t*7)
  display.screen.visible=power
- if(power)display.update(t,mic?.active||mic?.pending?-2:active,page,alarm!==null&&t-alarm>=2.4?'FLAME DETECTED':'',mic)
+ if(power)display.update(t,(mic?.active||mic?.pending)&&!sonarAudio?-2:active,page,alarm!==null&&t-alarm>=2.4?'FLAME DETECTED':'',mic)
  m.toggle.lever.rotation.z=T.MathUtils.damp(m.toggle.lever.rotation.z,power?-.42:.42,17,dt)
  indicator.mesh.visible=active>=0&&power&&alarm===null;indicator.set(indicator.mesh.visible?2:0,active>=0?categories[active].color:0)
  renderer.render(scene,camera);requestAnimationFrame(render)
