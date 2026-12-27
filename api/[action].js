@@ -5,9 +5,12 @@ import {
   SESSION_TTL,
 } from "../server/signed-session.js";
 
+import { allowedOrigins } from "../server/origins.js";
+
 const attempts = attemptsStore();
 export function handle(request, settings = process.env) {
-  const origin = settings.SITE_ORIGIN;
+  const candidate = new URL(request.url).origin;
+  const origin = allowedOrigins(settings).has(candidate) ? candidate : undefined;
   let codec;
   try {
     codec = signedSession({
