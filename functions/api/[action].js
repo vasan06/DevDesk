@@ -128,7 +128,7 @@ function validate(doc) {
     );
     ids.add(m.id);
     check(
-      Object.hasOwn(partNames,m.kind) &&
+      typeof m.kind === "string" && Object.hasOwn(partNames,m.kind) &&
         [m.x, m.z].every((n) => Number.isFinite(n) && Math.abs(n) <= 50) &&
         Number.isFinite(m.angle) &&
         Math.abs(m.angle) <= 360,

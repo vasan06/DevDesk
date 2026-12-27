@@ -3,7 +3,7 @@ import {useStudio,draft,asset,type Draft,type Project,type Module} from './state
 import ContentEditor from './ContentEditor'
 import {defaultLayout,availableSignals,canPlace} from '../engine/layout.js'
 
-import {partNames as parts,catalog,coreParts} from '../../shared/catalog.js' 
+import {partNames as parts,catalog,coreParts} from '../../shared/catalog.js'
 const name=(item:Module)=>(parts as Record<string,string>)[item.kind]||item.kind
 type Props={data:Draft,original:Project,local:boolean,canPublish:boolean,sha:string,preview:()=>void}
 export default function Studio({data,original,local,canPublish,sha,preview}:Props){
