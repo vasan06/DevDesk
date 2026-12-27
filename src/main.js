@@ -452,6 +452,6 @@ async function boot(){
   applyLayout(hw,layout);bundle=loom(scene,hw,outputs);batch(bundle.group);renderer.shadowMap.needsUpdate=true
  }})
  }else{events();focus(0,true);ui()}render();$('loading').hidden=true
- window.devdesk={camera,models:m,wires,outputs,holes,choose,plug,focus,project(p){const q=p.clone().project(camera);return [(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2]},state:()=>({active,selected,power,alarm,step,index,page,lab,mic:mic?.active,draws:renderer.info.render.calls})}
+ window.devdesk={camera,models:m,wires,outputs,holes,choose,plug,focus,connections:()=>Object.entries(bundle.ports).map(([id,p])=>({id,signal:p.signal,targets:p.targets.filter(Boolean).length,virtualAdapter:!!p.virtualAdapter})),project(p){const q=p.clone().project(camera);return [(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2]},state:()=>({active,selected,power,alarm,step,index,page,lab,mic:mic?.active,draws:renderer.info.render.calls})}
 }
 boot().catch(e=>{console.error(e);$('loading').hidden=true;$('fallback').hidden=false})
